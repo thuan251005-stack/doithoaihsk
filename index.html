@@ -99,7 +99,7 @@ body.in-rf #fab{display:none}
 #sn-body{flex:1;overflow-y:auto}#sn-form{display:flex;flex-direction:column;gap:8px}#sn-form textarea{height:80px;flex:0 0 auto}#sn-form input{flex:0 0 auto}
 #sn-q{margin:14px 0 4px}
 </style></head><body>
-<div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v14</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
+<div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v15</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
 <div class="chips" id="lvchips"></div>
 <div class="tools"><button class="wide hot" onclick="openReflex()"><b>⚡ Luyện phản xạ</b><small>Câu ra liên tục theo bậc HSK · tự chỉnh thời gian · tổng hợp lỗi và luyện lại</small></button><button onclick="openPic()"><b>🖼 Nhìn tranh nói</b><small>Tải ảnh lên → miêu tả → AI chấm lỗi</small></button><button onclick="openWords()"><b>🔤 Đặt câu 5 từ</b><small>AI ra 5 từ → bạn đặt câu</small></button><button onclick="openStruct()"><b>🧩 Đặt câu theo cấu trúc</b><small>Chọn cấu trúc trong sổ → dịch câu Việt → AI chấm</small></button><button onclick="openTest()"><b>📝 Kiểm tra nói</b><small>Đề theo bậc HSK bạn chọn, chủ đề ngẫu nhiên</small></button><button class="wide" onclick="snOpen()"><b>📒 Sổ ghi chú của tôi</b><small>Tự ghi từ mới, lỗi sai và ghi chú khác</small></button></div>
 <div class="sec"><h2>Tình huống của tôi</h2><button class="new" onclick="openNew()">＋ Tạo mới</button></div>
@@ -671,7 +671,7 @@ async function rfHear(r,e,clip){
  catch(x){if(!/mime|ghi âm không hợp lệ|định dạng|unsupported/i.test(x.message||''))throw x;d=await send(await toWav16k(clip.blob),'audio/wav')}
  if(d.status==='unclear')throw new Error('Gemini nghe không rõ bản ghi này. Câu này chưa tính đúng sai.');
  if(d.status==='silent'){Object.assign(e,{ok:false,said:'',err:'',type:'Chưa trả lời',why:'Không nghe thấy câu trả lời.'});return}
- e.said=String(d.said||'');rfApply(e,d)}
+ e.said=String(d.said||'');e.ms=d.ms;rfApply(e,d)}
 const rfSend=e=>({dir:e.dir,q:e.q,ref:e.ref,said:e.said,voice:e.voice,...(e.focus?{focus:e.focus}:{})});
 function rfApply(e,d){e.ok=!!d.ok;e.err='';e.type=e.ok?'':String(d.type||'Ngữ pháp');e.why=e.ok?'':String(d.why||'');e.wrong=e.ok?'':String(d.wrong||'');if(d.better){e.ref=String(d.better);e.refPy=String(d.pinyin||'')}}
 /* chỉ ra đoạn sai ngay trong câu của người học */
@@ -684,7 +684,7 @@ function rfCard(e,k){const zhRef=e.dir!=='zv';
  <div class="rf-acts">${zhRef?`<button class="pill" data-t="${esc(e.ref)}" onclick="say(this.dataset.t)">🔊 Nghe</button>`:`<button class="pill" data-t="${esc(e.zh)}" onclick="say(this.dataset.t)">🔊 Nghe</button>`}<button class="pill" data-note="${R.log.indexOf(e)}">📒 Ghi vào sổ</button></div></div>`}
 function rfResult(r,e){r.phase='result';const s=rfScore(r);rfHead(`Câu ${r.no} · ✅ ${s.ok}  ❌ ${s.bad}`,`HSK${r.cfg.lv} · ${r.cur.theme} · ${r.cur.pos}/${r.cur.len}`,true);
  $('#rf-b').innerHTML=`<div class="rf-v ${e.ok===true?'y':e.ok===false?'n':''}">${e.ok===true?'✅ Đúng':e.ok===false?(e.said?'❌ Sai':'⏰ Chưa trả lời'):'⚠️ Chưa chấm được'}</div>
- <div class="rf-mid zhc">${esc(e.q)}</div>${rfCard(e)}${e.ok===null?`<div class="vic">${esc(e.err||'')}</div><button class="btn rf-w" id="rf-re">↻ Chấm lại</button>`:''}
+ <div class="rf-mid zhc">${esc(e.q)}</div>${rfCard(e)}${e.ms?`<div class="vic rf-mid">⚡ Gemini chấm trong ${(e.ms/1000).toFixed(1)}s</div>`:''}${e.ok===null?`<div class="vic">${esc(e.err||'')}</div><button class="btn rf-w" id="rf-re">↻ Chấm lại</button>`:''}
  <div class="row2"><button class="btn" id="rf-hold" ${e.ok===null?'hidden':''}>⏸ Dừng lại xem</button><button class="btn p" onclick="rfNext()">Câu tiếp ›</button></div><div class="vic rf-mid" id="rf-an"></div>${rfTimeBar(r)}`;
  const re=$('#rf-re');if(re)re.onclick=()=>rfJudge(r,e);
  $('#rf-hold').onclick=rfHold;
