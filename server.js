@@ -143,8 +143,8 @@ async function pronGem(b,audio){
 // Micro dùng chung: Gemini nghe bản ghi và chép lại nguyên văn (không biết đáp án nên không tự sửa theo đáp án)
 async function sttGem(audio){
  const instr='Hãy nghe bản ghi âm của một người đang học tiếng Trung và chép lại ĐÚNG NGUYÊN VĂN những gì họ nói, tiếng Trung viết chữ Hán giản thể (nếu họ nói ngôn ngữ khác thì chép đúng ngôn ngữ đó). TUYỆT ĐỐI không sửa ngữ pháp, không đổi từ, không đổi thứ tự, không thêm hay bớt chữ, không dịch. Được thêm dấu câu. Nếu không có ai nói hoặc không nghe rõ thì heard=false và text rỗng; không đoán.';
- const{o}=await audioGem(instr,'Chép lại bản ghi âm này.',{type:'OBJECT',properties:{heard:{type:'BOOLEAN'},text:PS},required:['heard','text']},audio);
- return{heard:o.heard===true,text:o.heard===true?String(o.text||'').slice(0,1500):''}}
+ const{o,ms}=await audioFast(instr,'Chép lại bản ghi âm này.',{type:'OBJECT',properties:{heard:{type:'BOOLEAN'},text:PS},required:['heard','text']},audio);
+ return{heard:o.heard===true,text:o.heard===true?String(o.text||'').slice(0,1500):'',ms}}
 // Chấm câu luyện phản xạ: Gemini nghe trực tiếp bản ghi gốc
 const RFA={type:'OBJECT',properties:{status:{type:'STRING',enum:['answered','silent','unclear']},said:PS,ok:{type:'BOOLEAN'},type:PS,wrong:PS,better:PS,pinyin:PS,why:PS},required:['status','said','ok','type','wrong','better','pinyin','why'],propertyOrdering:['status','said','ok','type','wrong','better','pinyin','why']};
 async function rfHear(b,audio){
@@ -154,22 +154,29 @@ async function rfHear(b,audio){
   +'Chỉ chấm đúng sai của câu (nghĩa, từ, trật tự từ, ngữ pháp), không chấm chi tiết thanh điệu; chỉ khi phát âm sai đến mức thành từ khác hoặc không hiểu được mới tính sai, type "Phát âm". '
   +'status: "silent" nếu không có ai nói; "unclear" nếu có tiếng nói nhưng nhiễu hoặc không nghe rõ để chấm; còn lại "answered". Khi không phải "answered" thì ok=false và said rỗng. '
   +'type: nếu sai chọn Trật tự từ, Dùng từ, Thiếu từ, Thừa từ, Ngữ pháp, Hiểu sai nghĩa, Phát âm hoặc Nội dung; đúng thì rỗng. "wrong": đoạn sai chép nguyên văn từ said, rỗng nếu đúng. '
-  +`"better": MỘT câu đúng bằng ${lang}. "pinyin": pinyin của better nếu là tiếng Trung. "why": lỗi sai bằng tiếng Việt dưới 15 chữ, rỗng nếu đúng. Trả lời ngay, không giải thích dài.`;
- const{o}=await audioGem(instr,'Hãy nghe bản ghi âm này và chấm.',RFA,audio);
+  +`Nếu ok=true thì type, wrong, better, pinyin, why đều để rỗng. Nếu sai: "better": MỘT câu đúng bằng ${lang}; "pinyin": pinyin của better nếu là tiếng Trung; "why": lỗi sai bằng tiếng Việt dưới 15 chữ. Trả lời ngay, không giải thích dài.`;
+ const{o,ms}=await audioFast(instr,'Hãy nghe bản ghi âm này và chấm.',RFA,audio);
  if(!o||typeof o.ok!=='boolean'||!['answered','silent','unclear'].includes(o.status))throw new Error('AI trả về chưa đúng định dạng, thử lại.');
- return o}
-async function audioGem(instr,ask,schema,audio){
- const t0=Date.now(),model=PRON_MODEL;
- const mk=vi=>JSON.stringify({systemInstruction:{parts:[{text:instr}]},contents:[{role:'user',parts:[{text:ask},audio]}],generationConfig:{responseMimeType:'application/json',responseSchema:schema,...(TV[vi]?{thinkingConfig:TV[vi]}:{})}});
+ return{...o,ms}}
+// Đường nhanh: model nhẹ, suy nghĩ ít nhất có thể; lỗi hoặc quá chậm thì quay về model chấm phát âm
+const FAST_AUDIO=process.env.GEMINI_FAST_AUDIO_MODEL||CHAT_MODEL;
+const FAST_TV=[{thinkingLevel:'minimal'},{thinkingBudget:0},{thinkingLevel:'low'},null],FAST_THINK=new Map();
+async function audioFast(instr,ask,schema,audio){
+ const t0=Date.now();
+ try{return await audioGem(instr,ask,schema,audio,{model:FAST_AUDIO,tv:FAST_TV,think:FAST_THINK,start:0,limit:12000})}
+ catch(e){console.log('audio nhanh lỗi, chuyển sang',PRON_MODEL,String(e.message).slice(0,160));const r=await audioGem(instr,ask,schema,audio);return{...r,ms:Date.now()-t0}}}
+async function audioGem(instr,ask,schema,audio,opt={}){
+ const t0=Date.now(),model=opt.model||PRON_MODEL,tvs=opt.tv||TV,think=opt.think||THINK,start=opt.start??TSTART,limit=opt.limit||45000;
+ const mk=vi=>JSON.stringify({systemInstruction:{parts:[{text:instr}]},contents:[{role:'user',parts:[{text:ask},audio]}],generationConfig:{responseMimeType:'application/json',responseSchema:schema,...(tvs[vi]?{thinkingConfig:tvs[vi]}:{})}});
  let last='',swaps=0;
  for(let t=0;t<6;t++){
-  const left=45000-(Date.now()-t0);if(left<3000)break;
-  const key=pickKey(),vi=THINK.get(model)??TSTART;
+  const left=limit-(Date.now()-t0);if(left<3000)break;
+  const key=pickKey(),vi=think.get(model)??start;
   let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:AbortSignal.timeout(left),headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(vi)})}
   catch{last='Gemini không phản hồi kịp, thử lại.';break}
   if(r.ok){const j=await r.json(),x=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');let o;
    try{o=JSON.parse(x)}catch{last='Gemini trả kết quả phân tích không hợp lệ. Hãy thử lại.';continue}
-   console.log('audio',model,Date.now()-t0+'ms','think',JSON.stringify(TV[vi]));
+   console.log('audio',model,Date.now()-t0+'ms','think',JSON.stringify(tvs[vi]));
    return{o,model,ms:Date.now()-t0}}
   let m='';try{m=(await r.json()).error?.message||''}catch{}
   last=`Gemini lỗi ${r.status} (model: ${model}): ${m}`.slice(0,300);
@@ -179,7 +186,7 @@ async function audioGem(instr,ask,schema,audio){
    if(bad)throw new Error('Khóa Gemini không hợp lệ hoặc bị từ chối. Kiểm tra GEMINI_API_KEYS trên Render.');
    if(r.status===429)throw Object.assign(new Error('Gemini đang giới hạn lượt. Hãy đợi một chút rồi thử lại.'),{code:429});
    throw new Error(last)}
-  if(r.status===400&&TV[vi]&&THINK_ERR.test(m)){THINK.set(model,vi+1);continue}
+  if(r.status===400&&tvs[vi]&&THINK_ERR.test(m)){think.set(model,vi+1);continue}
   if(r.status===404)throw new Error(`Gemini không tìm thấy model '${model}'. Hãy đổi GEMINI_PRON_MODEL hoặc GEMINI_MODEL.`);
   throw new Error(last)}
  throw new Error(last||'Gemini không phản hồi, thử lại.')}
