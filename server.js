@@ -8,7 +8,31 @@ const lv=n=>`Trình độ HSK 3.0 bậc ${n} (hệ 9 bậc theo Tiêu chuẩn tr
 const ERR='Mỗi lỗi có "type" là một trong: "Ngữ pháp", "Từ vựng", "Sai chữ", "Nội dung". Chỉ nêu lỗi thật sự (không bịa, không bắt lỗi dấu câu hay viết hoa); câu đúng thì không đưa vào. Lời người học có thể đến từ nhận diện giọng nói nên bỏ qua dấu câu; chữ đồng âm sai nhỏ thì ghi "Sai chữ".';
 const ERRJ='{"type":"Ngữ pháp|Từ vựng|Sai chữ|Nội dung","said":"đoạn người học nói hoặc viết sai","better":"cách sửa bằng tiếng Trung","why":"giải thích tiếng Việt dưới 20 chữ"}';
 const BRK='"breakdown":{"grammar":số 0-100,"vocab":số 0-100,"content":số 0-100}';
+const RFRULE='dir: vz = dịch câu tiếng Việt "q" sang tiếng Trung; zv = dịch câu tiếng Trung "q" sang tiếng Việt; qa = trả lời câu hỏi tiếng Trung "q". "ref" chỉ là MỘT đáp án mẫu: mọi cách nói khác đúng ngữ pháp, đúng nghĩa (với qa: trả lời hợp lý bằng tiếng Trung, nội dung tự do) đều tính ĐÚNG. Bỏ qua dấu câu, viết hoa, số viết bằng chữ số hay chữ. Với zv, dịch thoát ý đúng nghĩa là đúng. Nếu voice=true thì lời đến từ nhận diện giọng nói: bỏ qua chữ đồng âm bị nhận nhầm. Câu bị bỏ dở vì hết giờ tính là sai.';
+const RFONE='{"ok":true hoặc false,"type":"nếu sai: Trật tự từ|Dùng từ|Thiếu từ|Thừa từ|Ngữ pháp|Hiểu sai nghĩa|Sai chữ|Nội dung; nếu đúng để rỗng","wrong":"đoạn sai chép nguyên văn từ said, rỗng nếu đúng hoặc không chỉ được","better":"MỘT câu đúng (ưu tiên sửa từ câu của người học; vz và qa viết tiếng Trung, zv viết tiếng Việt)","pinyin":"pinyin của better nếu là tiếng Trung, ngược lại rỗng","why":"lỗi sai, tiếng Việt dưới 15 chữ, rỗng nếu đúng"}';
 const P={
+rfgen:b=>{const L=b.level,len=L<=2?'3-7 chữ':L<=4?'5-11 chữ':L<=6?'7-15 chữ':'9-18 chữ';
+return `Soạn câu LUYỆN PHẢN XẠ tiếng Trung (người học chỉ có vài giây cho mỗi câu). ${lv(L)} Yêu cầu độ dài này được ưu tiên: mỗi câu ${len}, khẩu ngữ đời thường, không dùng tên riêng khó.
+Soạn đúng ${b.themes.length} nhóm theo thứ tự chủ điểm: ${JSON.stringify(b.themes)}. Mỗi nhóm đúng 5 câu LIÊN KẾT NHAU thành một mạch: cùng nhân vật và bối cảnh, câu sau nối tiếp ý câu trước, xoay quanh đúng chủ điểm của nhóm. Tránh lặp các câu đã ra: ${JSON.stringify(b.prev)}.
+`+(b.kind==='qa'?`Mỗi câu là một CÂU HỎI tiếng Trung hỏi trực tiếp người học, trả lời được bằng 1 câu ngắn.
+Trả về JSON: {"groups":[{"items":[{"zh":"câu hỏi","pinyin":"","vi":"dịch câu hỏi","a":"một câu trả lời mẫu tiếng Trung","aPinyin":""}]}]}`:`Mỗi câu dùng để dịch được cả hai chiều Việt-Trung. Câu tiếng Việt tự nhiên, rõ nghĩa, chỉ có một cách hiểu.
+Trả về JSON: {"groups":[{"items":[{"zh":"","pinyin":"","vi":"","altZh":["tối đa 3 cách nói tiếng Trung khác cũng đúng hoàn toàn"],"altVi":["tối đa 3 cách dịch tiếng Việt khác cũng đúng"]}]}]}`)},
+rfcheck:b=>`Chấm nhanh một câu LUYỆN PHẢN XẠ của người học tiếng Trung (${lv(b.level)}). ${RFRULE}
+Bài: ${JSON.stringify(b.items[0])}
+Trả về JSON: ${RFONE}`,
+rfmark:b=>`Chấm các câu sau của người học tiếng Trung (${lv(b.level)}). ${RFRULE} Nếu bài có "focus" thì câu trả lời phải dùng đúng điểm đó.
+Các bài: ${JSON.stringify(b.items)}
+Trả về JSON: {"items":[${RFONE}]} đúng ${b.items.length} phần tử theo thứ tự.`,
+rfsum:b=>`Người học tiếng Trung (${lv(b.level)}) vừa luyện phản xạ. Dưới đây là các câu SAI (dir: vz = dịch Việt sang Trung, zv = dịch Trung sang Việt, qa = trả lời câu hỏi; said rỗng = không trả lời kịp; voice = true nghĩa là trả lời bằng giọng nói): ${JSON.stringify(b.items)}
+Phân tích LỖI TỔNG THỂ bằng tiếng Việt: gom các lỗi giống nhau thành nhóm, chỉ rõ cách dùng từ sai, đặt sai vị trí từ, thiếu hoặc thừa từ, sai ngữ pháp, hiểu sai nghĩa và các lỗi khác nếu có. Chỉ dựa trên câu người học đã trả lời, không bịa lỗi. Câu không trả lời kịp thì không suy đoán lỗi, chỉ gom vào một nhóm "Tốc độ" và nêu mẫu câu, từ vựng cần ôn.
+Trả về JSON: {"overview":"nhận xét chung 2-3 câu","groups":[{"type":"Trật tự từ|Dùng từ|Thiếu từ|Thừa từ|Ngữ pháp|Hiểu sai nghĩa|Sai chữ|Tốc độ","title":"tên lỗi ngắn gọn","count":số câu mắc,"explain":"người học đang sai thế nào, 1-2 câu","rule":"quy tắc đúng hoặc công thức","examples":[{"wrong":"câu người học đã trả lời (rỗng nếu không trả lời)","right":"câu đúng"}]}],"tip":"nên ôn gì trước, 1-2 câu"}
+Yêu cầu: ngắn gọn; tối đa 6 nhóm, xếp theo mức độ hay mắc; mỗi nhóm tối đa 2 ví dụ.`,
+rfdrill:b=>`Soạn bài kiểm tra luyện lại cho người học tiếng Trung (${lv(b.level)}) dựa trên các câu họ làm SAI: ${JSON.stringify(b.items)}
+Mỗi câu mới phải TƯƠNG TỰ câu đã sai (cùng cấu trúc, cùng cách dùng từ hoặc cùng loại lỗi) nhưng đổi ngữ cảnh hoặc từ, không chép lại nguyên câu cũ. Soạn đúng ${Math.min(12,Math.max(6,b.items.length+2))} câu, phủ hết các loại lỗi, trộn 3 dạng:
+- "order": sắp xếp từ (cho lỗi trật tự từ). "q" là nghĩa tiếng Việt của câu; "parts" là 4-8 mảnh từ CỦA CÂU ĐÚNG, xếp theo đúng thứ tự, ghép lại đúng bằng "answer" (không kèm dấu câu); "alts" là mọi trật tự khác cũng đúng từ chính các mảnh đó.
+- "choice": chọn từ điền chỗ trống (cho lỗi dùng từ, ngữ pháp). "q" là câu tiếng Trung có đúng một chỗ trống ____ kèm nghĩa tiếng Việt trong ngoặc; "options" là 4 lựa chọn khác nhau, CHỈ MỘT lựa chọn đúng; "answer" chép nguyên văn lựa chọn đúng.
+- "trans": dịch sang tiếng Trung. "q" là câu tiếng Việt; "answer" là câu tiếng Trung đúng; "alts" là cách nói khác cũng đúng.
+Trả về JSON: {"items":[{"type":"order|choice|trans","q":"","parts":[],"options":[],"answer":"","alts":[],"focus":"điểm đang luyện, tiếng Việt dưới 10 chữ","why":"giải thích đáp án, tiếng Việt dưới 20 chữ"}]}`,
 scenario:b=>`Tạo tình huống luyện nói tiếng Trung. Mô tả của người học: "${b.desc}". `+(b.grammar?`Cấu trúc ngữ pháp BẮT BUỘC luyện: "${b.grammar}". `:'')+lv(b.level)+`
 Trả về JSON: {"emoji":"1 emoji","title":"tiêu đề tiếng Trung ngắn","titleVi":"nghĩa tiếng Việt","context":"bối cảnh tiếng Trung 2-3 câu","contextVi":"bản dịch tiếng Việt","partner":"tên và vai của nhân vật, ví dụ 小明 · 中国大学生","goals":["3 mục tiêu ngắn bằng tiếng Trung"],"grammar":[{"pattern":"công thức cấu trúc","meaning":"giải thích tiếng Việt ngắn","example":"ví dụ tiếng Trung","exampleVi":"bản dịch"}],"dialogue":[{"role":"npc","zh":"","pinyin":"","vi":"","hl":""}]}
 dialogue gồm 8 lượt xen kẽ, bắt đầu bằng "npc", role chỉ là "npc" hoặc "me" (me là người học), kết thúc bằng "npc".
@@ -66,6 +90,20 @@ Nhận xét bằng tiếng Việt. Với mỗi câu kiểm tra: (1) có dùng Đ
 Trả về JSON: {"score":số 0-100,${BRK},"items":[{"used":true,"score":số 0-100,"errors":[${ERRJ}],"better":"câu mẫu đúng, dùng đúng cấu trúc (giữ câu của người học nếu đã đúng)","pinyin":"pinyin của better","vi":"dịch better"}],"tip":"lời khuyên 1 câu"}
 Yêu cầu: rất ngắn gọn; "items" đúng ${b.ans.length} phần tử theo thứ tự; mỗi câu tối đa 3 lỗi; nếu người học không dùng cấu trúc yêu cầu thì thêm một lỗi type "Ngữ pháp" nói rõ thiếu cấu trúc nào; câu mẫu đúng trình độ.`
 };
+// Kiểm tra và làm sạch kết quả AI của phần luyện phản xạ
+function rfFix(T,out,b){
+ const str=(v,n=300)=>String(v??'').slice(0,n),arr=v=>Array.isArray(v)?v:[],bad=()=>{throw new Error('AI trả về chưa đúng định dạng, thử lại.')};
+ if(!out||typeof out!=='object')bad();
+ const isBool=x=>x&&typeof x.ok==='boolean';
+ if(T==='rfgen'){out.groups=arr(out.groups).slice(0,b.themes.length).map(g=>({items:arr(g&&g.items).filter(x=>x&&x.zh&&x.vi&&(b.kind!=='qa'||x.a)).slice(0,5).map(x=>({zh:str(x.zh),pinyin:str(x.pinyin),vi:str(x.vi),a:str(x.a),aPinyin:str(x.aPinyin),altZh:arr(x.altZh).slice(0,3).map(y=>str(y)),altVi:arr(x.altVi).slice(0,3).map(y=>str(y))}))})).filter(g=>g.items.length);if(!out.groups.length)bad()}
+ if(T==='rfcheck'&&!isBool(out))bad();
+ if(T==='rfmark'&&(!Array.isArray(out.items)||out.items.length!==b.items.length||!out.items.every(isBool)))bad();
+ if(T==='rfsum'){if(!Array.isArray(out.groups))bad();out.groups=out.groups.filter(Boolean).slice(0,6).map(g=>({...g,examples:arr(g.examples).filter(Boolean).slice(0,2)}))}
+ if(T==='rfdrill'){const n=s=>str(s).replace(/[^\u3400-\u9fff0-9a-zA-Z]/g,'').toLowerCase();
+  out.items=arr(out.items).filter(x=>x&&x.q&&x.answer).map(x=>({type:x.type,q:str(x.q),answer:str(x.answer),parts:arr(x.parts).map(y=>str(y,40)).filter(y=>n(y)),options:[...new Set(arr(x.options).map(y=>str(y,60)))],alts:arr(x.alts).slice(0,5).map(y=>str(y)),focus:str(x.focus,80),why:str(x.why,150)}))
+   .filter(x=>x.type==='trans'||(x.type==='order'&&x.parts.length>=2&&x.parts.length<=12&&n(x.parts.join(''))===n(x.answer))||(x.type==='choice'&&x.options.length>=2&&x.options.includes(x.answer))).slice(0,12);
+  out.items.forEach(x=>{if(x.type==='choice')x.alts=[]});if(out.items.length<3)bad()}
+}
 const THEMES=['ăn uống','du lịch','công việc','trường học','mua sắm','gia đình','sức khỏe','thời tiết','thể thao','công nghệ','sở thích','giao thông','nhà cửa','bạn bè','lễ hội'];
 const TH_LOW=[...THEMES,'bữa sáng','đi khám bệnh','hỏi đường','thuê nhà','gọi điện thoại','sinh nhật','mua quần áo','đi xe buýt','nuôi thú cưng','cuối tuần'];
 const TH_MID=['học ngoại ngữ','làm việc nhóm','du lịch tự túc','ăn uống lành mạnh','mạng xã hội','mua sắm trực tuyến','văn hóa truyền thống','thành phố thay đổi','khởi nghiệp','hoạt động tình nguyện','tiết kiệm tiền','thói quen mỗi ngày'];
@@ -91,7 +129,7 @@ const PRON_SCHEMA={type:'OBJECT',properties:{heard:PS,heardPinyin:PS,score:PI,br
 const PRON_MODEL=process.env.GEMINI_PRON_MODEL||process.env.GEMINI_AUDIO_MODEL||process.env.GEMINI_MODEL||'gemini-3.5-flash';
 const PSC={type:'OBJECT',properties:{transcript:PS,score:PI,accuracy:PI,initials:PI,finals:PI,tones:PI,fluency:PI,confidence:{type:'STRING',enum:['high','medium','low']},heard:{type:'BOOLEAN'},feedback:PS,issues:{type:'ARRAY',maxItems:3,items:{type:'OBJECT',properties:{syllable:PS,expected:PS,problem:PS,tip:PS},required:['syllable','expected','problem','tip']}}},required:['transcript','score','accuracy','initials','finals','tones','fluency','confidence','heard','feedback','issues']};
 async function pronGem(b,audio){
- const t0=Date.now(),model=PRON_MODEL,n=v=>Math.max(0,Math.min(100,Math.round(+v)||0));
+ const n=v=>Math.max(0,Math.min(100,Math.round(+v)||0));
  const instr='Bạn là giáo viên ngữ âm tiếng Trung phổ thông. Hãy nghe trực tiếp âm thanh, không dùng câu mẫu để tự điền những phần không nghe được. '
   +`Câu mẫu: ${b.text||'không có (người học nói tự do)'}. Pinyin chuẩn: ${b.pinyin||'không có'}. `
   +'Chép lại chính xác lời người học thực sự nói. Đánh giá riêng độ khớp chữ, phụ âm đầu (声母), vận mẫu (韵母), thanh điệu (声调) và độ trôi chảy. '
@@ -99,7 +137,30 @@ async function pronGem(b,audio){
   +'Chỉ nêu lỗi khi nghe có bằng chứng rõ; không suy đoán thanh điệu từ chữ nhận diện. '
   +'Nếu âm thanh nhiễu, quá ngắn, bị cắt hoặc không nghe rõ, confidence=low, heard=false và các điểm phải là 0; nói rõ cần ghi âm lại. '
   +'Điểm chỉ là ước lượng luyện tập, không phải phép đo ngữ âm chuẩn. Trả về JSON đúng schema, issues tối đa 3 mục quan trọng nhất; feedback chỉ 1 câu ngắn, mỗi problem và tip không quá 10 từ. Trả lời ngay, không giải thích dài.';
- const mk=vi=>JSON.stringify({systemInstruction:{parts:[{text:instr}]},contents:[{role:'user',parts:[{text:'Hãy nghe và phân tích bản ghi âm này.'},audio]}],generationConfig:{responseMimeType:'application/json',responseSchema:PSC,...(TV[vi]?{thinkingConfig:TV[vi]}:{})}});
+ const{o,model,ms}=await audioGem(instr,'Hãy nghe và phân tích bản ghi âm này.',PSC,audio);
+ const ok=o.heard===true&&o.confidence!=='low';
+ return{heard:String(o.transcript||''),heardPinyin:'',score:ok?n(o.score):0,breakdown:{tone:n(o.tones),sound:n(((+o.initials||0)+(+o.finals||0))/2),fluency:n(o.fluency),accuracy:n(o.accuracy)},good:String(o.feedback||''),errors:(Array.isArray(o.issues)?o.issues:[]).slice(0,3).map(x=>({type:'Phát âm',word:String(x.syllable||''),said:String(x.problem||''),better:String(x.expected||''),why:String(x.tip||'')})),tip:ok?'':'Âm thanh chưa rõ, hãy ghi âm lại ở nơi yên tĩnh.',ms,model}}
+// Micro dùng chung: Gemini nghe bản ghi và chép lại nguyên văn (không biết đáp án nên không tự sửa theo đáp án)
+async function sttGem(audio){
+ const instr='Hãy nghe bản ghi âm của một người đang học tiếng Trung và chép lại ĐÚNG NGUYÊN VĂN những gì họ nói, tiếng Trung viết chữ Hán giản thể (nếu họ nói ngôn ngữ khác thì chép đúng ngôn ngữ đó). TUYỆT ĐỐI không sửa ngữ pháp, không đổi từ, không đổi thứ tự, không thêm hay bớt chữ, không dịch. Được thêm dấu câu. Nếu không có ai nói hoặc không nghe rõ thì heard=false và text rỗng; không đoán.';
+ const{o}=await audioGem(instr,'Chép lại bản ghi âm này.',{type:'OBJECT',properties:{heard:{type:'BOOLEAN'},text:PS},required:['heard','text']},audio);
+ return{heard:o.heard===true,text:o.heard===true?String(o.text||'').slice(0,1500):''}}
+// Chấm câu luyện phản xạ: Gemini nghe trực tiếp bản ghi gốc
+const RFA={type:'OBJECT',properties:{status:{type:'STRING',enum:['answered','silent','unclear']},said:PS,ok:{type:'BOOLEAN'},type:PS,wrong:PS,better:PS,pinyin:PS,why:PS},required:['status','said','ok','type','wrong','better','pinyin','why'],propertyOrdering:['status','said','ok','type','wrong','better','pinyin','why']};
+async function rfHear(b,audio){
+ const x=b.items[0],lang=x.dir==='zv'?'tiếng Việt':'tiếng Trung phổ thông';
+ const instr=`Bạn chấm một câu LUYỆN PHẢN XẠ của người học tiếng Trung (${lv(b.level)}). Hãy NGHE trực tiếp bản ghi âm và chấm. Người học được yêu cầu trả lời bằng ${lang}. ${RFRULE.replace(/ Nếu voice=true.*?nhầm\./,'')} Bài: ${JSON.stringify({dir:x.dir,q:x.q,ref:x.ref,...(x.focus?{focus:x.focus}:{})})}. Nếu bài có "focus" thì câu trả lời phải dùng đúng điểm đó. `
+  +'"said" ghi đúng nguyên văn những gì nghe được (tiếng Trung viết chữ giản thể), giữ nguyên từ sai, thứ tự sai, chỗ thiếu hoặc thừa; TUYỆT ĐỐI không tự sửa và không lấy đáp án mẫu để điền vào phần không nghe được. Ngập ngừng, ờ, à, nói lại để tự sửa thì xét câu cuối cùng. '
+  +'Chỉ chấm đúng sai của câu (nghĩa, từ, trật tự từ, ngữ pháp), không chấm chi tiết thanh điệu; chỉ khi phát âm sai đến mức thành từ khác hoặc không hiểu được mới tính sai, type "Phát âm". '
+  +'status: "silent" nếu không có ai nói; "unclear" nếu có tiếng nói nhưng nhiễu hoặc không nghe rõ để chấm; còn lại "answered". Khi không phải "answered" thì ok=false và said rỗng. '
+  +'type: nếu sai chọn Trật tự từ, Dùng từ, Thiếu từ, Thừa từ, Ngữ pháp, Hiểu sai nghĩa, Phát âm hoặc Nội dung; đúng thì rỗng. "wrong": đoạn sai chép nguyên văn từ said, rỗng nếu đúng. '
+  +`"better": MỘT câu đúng bằng ${lang}. "pinyin": pinyin của better nếu là tiếng Trung. "why": lỗi sai bằng tiếng Việt dưới 15 chữ, rỗng nếu đúng. Trả lời ngay, không giải thích dài.`;
+ const{o}=await audioGem(instr,'Hãy nghe bản ghi âm này và chấm.',RFA,audio);
+ if(!o||typeof o.ok!=='boolean'||!['answered','silent','unclear'].includes(o.status))throw new Error('AI trả về chưa đúng định dạng, thử lại.');
+ return o}
+async function audioGem(instr,ask,schema,audio){
+ const t0=Date.now(),model=PRON_MODEL;
+ const mk=vi=>JSON.stringify({systemInstruction:{parts:[{text:instr}]},contents:[{role:'user',parts:[{text:ask},audio]}],generationConfig:{responseMimeType:'application/json',responseSchema:schema,...(TV[vi]?{thinkingConfig:TV[vi]}:{})}});
  let last='',swaps=0;
  for(let t=0;t<6;t++){
   const left=45000-(Date.now()-t0);if(left<3000)break;
@@ -108,9 +169,8 @@ async function pronGem(b,audio){
   catch{last='Gemini không phản hồi kịp, thử lại.';break}
   if(r.ok){const j=await r.json(),x=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');let o;
    try{o=JSON.parse(x)}catch{last='Gemini trả kết quả phân tích không hợp lệ. Hãy thử lại.';continue}
-   const ok=o.heard===true&&o.confidence!=='low';
-   console.log('pron',model,Date.now()-t0+'ms','think',JSON.stringify(TV[vi]));
-   return{heard:String(o.transcript||''),heardPinyin:'',score:ok?n(o.score):0,breakdown:{tone:n(o.tones),sound:n(((+o.initials||0)+(+o.finals||0))/2),fluency:n(o.fluency),accuracy:n(o.accuracy)},good:String(o.feedback||''),errors:(Array.isArray(o.issues)?o.issues:[]).slice(0,3).map(x=>({type:'Phát âm',word:String(x.syllable||''),said:String(x.problem||''),better:String(x.expected||''),why:String(x.tip||'')})),tip:ok?'':'Âm thanh chưa rõ, hãy ghi âm lại ở nơi yên tĩnh.',ms:Date.now()-t0,model}}
+   console.log('audio',model,Date.now()-t0+'ms','think',JSON.stringify(TV[vi]));
+   return{o,model,ms:Date.now()-t0}}
   let m='';try{m=(await r.json()).error?.message||''}catch{}
   last=`Gemini lỗi ${r.status} (model: ${model}): ${m}`.slice(0,300);
   const bad=r.status===401||r.status===403||(r.status===400&&/API key/i.test(m));
@@ -185,12 +245,14 @@ http.createServer((req,res)=>{
   req.on('end',async()=>{if(big)return;const send=(c,o)=>{if(res.headersSent)return res.end();res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
    try{if(!KEY)return send(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
     let b;try{b=JSON.parse(body||'{}')}catch{return send(400,{error:'Dữ liệu gửi lên không hợp lệ'})}
-    if(!b||typeof b!=='object'||!Object.prototype.hasOwnProperty.call(P,b.task))return send(400,{error:'Yêu cầu không hợp lệ'});
-    if((req.url==='/api/vision')!==(b.task==='picfb')||(req.url==='/api/audio')!==(b.task==='pronfb'))return send(400,{error:'Yêu cầu không hợp lệ'});
+    if(!b||typeof b!=='object'||!(b.task==='rfaudio'||b.task==='stt'||Object.prototype.hasOwnProperty.call(P,b.task)))return send(400,{error:'Yêu cầu không hợp lệ'});
+    if((req.url==='/api/vision')!==(b.task==='picfb')||(req.url==='/api/audio')!==(b.task==='pronfb'||b.task==='rfaudio'||b.task==='stt'))return send(400,{error:'Yêu cầu không hợp lệ'});
     b.question=String(b.question||'').slice(0,500);b.line=String(b.line||'').slice(0,200);b.context=String(b.context||'').slice(0,400);b.lines=(Array.isArray(b.lines)?b.lines:[]).slice(0,40).map(x=>String(x).slice(0,120));b.qa=(Array.isArray(b.qa)?b.qa:[]).slice(-6).map(x=>({q:String((x&&x.q)||'').slice(0,300),a:String((x&&x.a)||'').slice(0,400)}));b.grammar=String(b.grammar||'').slice(0,300);b.focus=String(b.focus||'').slice(0,300);b.level=Math.min(9,Math.max(1,+b.level||2));b.desc=String(b.desc||'').slice(0,1500);
     b.partner=String(b.partner||'').slice(0,100);b.zh=String(b.zh||'').slice(0,300);
     b.topic=String(b.topic||'').slice(0,100);b.text=String(b.text||'').slice(0,600);b.words=(Array.isArray(b.words)?b.words:[]).slice(0,5).map(x=>String(x).slice(0,20));b.prev=(Array.isArray(b.prev)?b.prev:[]).slice(-30).map(x=>String(x).slice(0,20));b.sentences=(Array.isArray(b.sentences)?b.sentences:[]).slice(0,5).map(x=>String(x||'').slice(0,200));while(b.sentences.length<5)b.sentences.push('');b.seed=THEMES[Math.floor(Math.random()*THEMES.length)];
     b.ans=(Array.isArray(b.ans)?b.ans:[]).slice(0,4).map(x=>({q:String((x&&x.q)||'').slice(0,200),a:String((x&&x.a)||'').slice(0,500)}));b.talk={q:String((b.talk&&b.talk.q)||'').slice(0,300),a:String((b.talk&&b.talk.a)||'').slice(0,1200)};b.theme=pickTheme(b.level,b.prev);b.note=String(b.note||'').slice(0,1500);
+    b.kind=b.kind==='qa'?'qa':'tr';b.themes=(Array.isArray(b.themes)?b.themes:[]).slice(0,2).map(x=>String(x).slice(0,80));
+    {const cut=(v,n)=>String(v||'').slice(0,n);b.items=(Array.isArray(b.items)?b.items:[]).slice(0,32).map(x=>({dir:['vz','zv','qa'].includes(x&&x.dir)?x.dir:'vz',q:cut(x&&x.q,150),ref:cut(x&&x.ref,150),said:cut(x&&x.said,200),voice:!!(x&&x.voice),...(x&&x.type?{type:cut(x.type,20)}:{}),...(x&&x.why?{why:cut(x.why,100)}:{}),...(x&&x.focus?{focus:cut(x.focus,80)}:{})}))}
     b.history=(Array.isArray(b.history)?b.history:[]).slice(-30).map(x=>({role:x&&x.role==='me'?'me':'npc',zh:String((x&&x.zh)||'').slice(0,300)}));
     if(req.url==='/api/stream'){if(b.task!=='chat')return send(400,{error:'Yêu cầu không hợp lệ'});return await gemStream(P.chat(b),res)}
     const T=b.task;
@@ -199,11 +261,16 @@ http.createServer((req,res)=>{
     if(T==='testcheck'&&!b.ans.some(x=>x.a.trim())&&!b.talk.a.trim())return send(400,{error:'Hãy trả lời ít nhất một phần.'});
     if(T==='structgen'&&!b.focus.trim())return send(400,{error:'Hãy chọn một cấu trúc trước.'});
     if(T==='structcheck'&&(!b.focus.trim()||!b.ans.some(x=>x.a.trim())))return send(400,{error:'Hãy đặt ít nhất một câu.'});
+    if(T==='rfgen'&&!b.themes.length)return send(400,{error:'Yêu cầu không hợp lệ'});
+    if(['rfcheck','rfmark','rfsum','rfdrill','rfaudio'].includes(T)&&!b.items.length)return send(400,{error:'Không có câu nào để xử lý.'});
     let imgs=[];
     if(T==='picfb'){const m=String(b.imgMime||''),d=String(b.imgData||'');if(!/^image\/(jpeg|png|webp)$/.test(m)||d.length<100||d.length>1.5e6||!/^[A-Za-z0-9+/]+={0,2}$/.test(d))return send(400,{error:'Ảnh không hợp lệ hoặc quá lớn, hãy chọn ảnh khác.'});imgs=[{inlineData:{mimeType:m,data:d}}]}
-    if(T==='pronfb'){const m=String(b.audMime||'').split(';')[0].trim().toLowerCase(),d=String(b.audData||'');if(!AUDIO_OK.test(m)||d.length<200||d.length>2.8e6||!/^[A-Za-z0-9+/]+={0,2}$/.test(d))return send(400,{error:'Bản ghi âm không hợp lệ hoặc quá dài (tối đa khoảng 60 giây), hãy ghi lại.'});imgs=[{inlineData:{mimeType:m,data:d}}]}
+    if(T==='pronfb'||T==='rfaudio'||T==='stt'){const m=String(b.audMime||'').split(';')[0].trim().toLowerCase(),d=String(b.audData||'');if(!AUDIO_OK.test(m)||d.length<200||d.length>2.8e6||!/^[A-Za-z0-9+/]+={0,2}$/.test(d))return send(400,{error:'Bản ghi âm không hợp lệ hoặc quá dài (tối đa khoảng 60 giây), hãy ghi lại.'});imgs=[{inlineData:{mimeType:m,data:d}}]}
     if(T==='pronfb')return send(200,await pronGem(b,imgs[0]));
-    const out=await gem(P[T](b),T==='pronfb'?AM:T==='notes'||T==='words'?CHATM:T==='feedback'||T==='picfb'||T==='wordscheck'||T==='testcheck'||T==='structcheck'?FBM:MODELS,{feedback:1200,picfb:2000,pronfb:3000,wordscheck:1200,words:400,testgen:1800,testcheck:2600,structgen:800,structcheck:2000}[T]||0,imgs,T==='pronfb'?{schema:PRON_SCHEMA,temp:0.2,timeout:40000,total:60000}:{});
+    if(T==='rfaudio')return send(200,await rfHear(b,imgs[0]));
+    if(T==='stt')return send(200,await sttGem(imgs[0]));
+    const out=await gem(P[T](b),T==='pronfb'?AM:T==='notes'||T==='words'||T==='rfgen'||T==='rfcheck'?CHATM:T==='rfmark'||T==='rfsum'||T==='rfdrill'?FBM:T==='feedback'||T==='picfb'||T==='wordscheck'||T==='testcheck'||T==='structcheck'?FBM:MODELS,{feedback:1200,picfb:2000,pronfb:3000,wordscheck:1200,words:400,testgen:1800,testcheck:2600,structgen:800,structcheck:2000,rfgen:4000,rfcheck:700,rfmark:3500,rfsum:3500,rfdrill:4000}[T]||0,imgs,T==='pronfb'?{schema:PRON_SCHEMA,temp:0.2,timeout:40000,total:60000}:T==='rfcheck'?{temp:0.1,timeout:9000,total:16000}:T==='rfmark'?{temp:0.1,timeout:30000}:T==='rfsum'||T==='rfdrill'?{temp:0.5,timeout:35000,total:65000}:{});
+    if(T.startsWith('rf'))rfFix(T,out,b);
     if(T==='pronfb'&&(typeof out.heard!=='string'||typeof out.score!=='number'))throw new Error('AI chấm phát âm chưa đúng định dạng, thử lại.');
     if(T==='words'){if(!Array.isArray(out.words)||out.words.length<5||out.words.some(w=>!w||!w.zh))throw new Error('AI chọn từ chưa đúng định dạng, thử lại.');out.words=out.words.slice(0,5)}
     if(T==='testgen'){const p1=out&&out.part1,ok=p1&&Array.isArray(p1.items)&&p1.items.length&&p1.items.every(x=>x&&x.zh)&&Array.isArray(out.part2)&&out.part2.length&&out.part2.every(x=>x&&x.zh)&&out.part3&&out.part3.zh;if(!ok)throw new Error('AI soạn đề chưa đúng định dạng, thử lại.');p1.mode=b.level>=5?'read':'repeat';p1.items=p1.items.slice(0,5);out.part2=out.part2.slice(0,4);out.theme=b.theme}
