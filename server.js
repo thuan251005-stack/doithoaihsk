@@ -244,7 +244,35 @@ const HITS=new Map();setInterval(()=>{const n=Date.now();for(const[k,v]of HITS)i
 function limited(req){const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim(),n=Date.now();let v=HITS.get(ip);if(!v||n-v.t>60000){v={t:n,c:0};HITS.set(ip,v)}return ++v.c>(+process.env.RATE_PER_MIN||40)}
 let G={t:0,c:0};
 const globalLimited=()=>{const n=Date.now();if(n-G.t>60000)G={t:n,c:0};return ++G.c>(+process.env.GLOBAL_PER_MIN||240)};
+/* ---- Giọng AI: /api/tts (Gemini TTS -> PCM 24kHz 16-bit mono, base64) ---- */
+const TTS_MODEL=process.env.GEMINI_TTS_MODEL||'gemini-3.1-flash-tts-preview',TTS_VOICES=['Kore','Puck','Charon','Fenrir','Aoede','Leda','Orus','Zephyr'];
+async function ttsGem(text,voice){
+ const body=JSON.stringify({contents:[{parts:[{text:'Say in clear, natural Mandarin Chinese: '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
+ let last='',swaps=0;
+ for(let t=0;t<4;t++){
+  const key=pickKey();let r;
+  try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent`,{method:'POST',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json','x-goog-api-key':key},body})}
+  catch{throw new Error('Gemini TTS không phản hồi kịp, thử lại.')}
+  if(r.ok){const j=await r.json(),p=(j.candidates?.[0]?.content?.parts||[]).find(x=>x.inlineData&&x.inlineData.data);if(p)return p.inlineData.data;last='Gemini TTS không trả về âm thanh.';continue}
+  let m='';try{m=(await r.json()).error?.message||''}catch{}
+  last=`Gemini TTS lỗi ${r.status} (model: ${TTS_MODEL}): ${m}`.slice(0,300);
+  const bad=r.status===401||r.status===403||(r.status===400&&/API key/i.test(m));
+  if(r.status===429||bad||r.status>=500){KCOOL.set(key,Date.now()+(bad?900e3:r.status===429?(/per ?day|daily/i.test(m)?3600e3:90e3):15e3));if(KEYS.length>1&&swaps<KEYS.length-1){swaps++;continue}
+   if(r.status===429)throw Object.assign(new Error('Gemini đang giới hạn lượt. Hãy đợi một chút rồi thử lại.'),{code:429});throw new Error(last)}
+  if(r.status===404)throw new Error(`Gemini không tìm thấy model TTS '${TTS_MODEL}'. Hãy đổi biến GEMINI_TTS_MODEL.`);
+  throw new Error(last)}
+ throw new Error(last||'Gemini TTS không phản hồi, thử lại.')}
 http.createServer((req,res)=>{
+  if(req.method==='POST'&&req.url==='/api/tts'){
+   const jr=(c,o)=>{if(res.headersSent)return res.end();res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
+   if(limited(req)||globalLimited())return jr(429,{error:'Bạn thao tác hơi nhanh, đợi một chút rồi thử lại.'});
+   req.setEncoding('utf8');let tb='',tbig=false;req.on('data',c=>{if(tbig)return;tb+=c;if(tb.length>3000){tbig=true;jr(413,{error:'Yêu cầu quá dài'})}});
+   req.on('end',async()=>{if(tbig)return;try{if(!KEY)return jr(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
+    let b;try{b=JSON.parse(tb||'{}')}catch{return jr(400,{error:'Dữ liệu gửi lên không hợp lệ'})}
+    const text=String((b&&b.text)||'').trim().slice(0,600),voice=TTS_VOICES.includes(b&&b.voice)?b.voice:'Kore';
+    if(!text)return jr(400,{error:'Thiếu văn bản'});
+    jr(200,{audio:await ttsGem(text,voice)})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
+   return}
  if(req.method==='POST'&&(req.url==='/api/ai'||req.url==='/api/stream'||req.url==='/api/vision'||req.url==='/api/audio')){
   if(limited(req)||globalLimited()){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'Bạn thao tác hơi nhanh, đợi một chút rồi thử lại.'}))}
   const MAX=req.url==='/api/vision'?1.6e6:req.url==='/api/audio'?3e6:20000;
