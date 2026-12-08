@@ -248,6 +248,7 @@ function sysU(t){const u=new SpeechSynthesisUtterance(t),v=pick();if(v)u.voice=v
 function sysSay(t,cb){try{if(curU)curU.onend=curU.onerror=null;speechSynthesis.cancel()}catch{}const u=sysU(t);if(cb){u.onend=cb;u.onerror=cb}curU=u;speechSynthesis.speak(u)}
 /* ===== Giọng AI (Gemini TTS qua /api/tts) + bộ chỉnh âm Web Audio ===== */
 const AIV=['Kore','Puck','Charon','Fenrir','Aoede','Leda','Orus','Zephyr'];
+const EDV=[['Xiaoxiao','Xiaoxiao · nữ, tự nhiên'],['Xiaoyi','Xiaoyi · nữ, trẻ trung'],['Yunxi','Yunxi · nam, trẻ'],['Yunjian','Yunjian · nam, mạnh'],['Yunyang','Yunyang · nam, tin tức'],['Yunxia','Yunxia · bé trai']];   // Microsoft Edge TTS (server gọi, trả MP3)
 const FXD={semi:0,bass:0,mid:0,treb:0,rev:0,hp:20,lp:20000};
 const fx=()=>({...FXD,...(st.voice.fx||{})});
 const PRE={'Mặc định':{},'Trầm ấm':{semi:-2,bass:5,treb:-2},'Nữ sáng':{semi:2,bass:-2,treb:4},'Trẻ em':{semi:4,mid:2,treb:3},'Ông già':{semi:-3,bass:2,treb:-6,lp:4500},'Điện thoại':{hp:400,lp:3400,mid:3},'Hội trường':{rev:.7}};
@@ -267,8 +268,15 @@ function aUnlock(){if(aUnl||st.voice.eng!=='ai')return;try{aInit();aC.resume();a
 async function aGet(t){const k=(st.voice.ai||'Kore')+'|'+t;if(aCache.has(k))return aCache.get(k);
  let r;try{r=await fetch('/api/tts',{method:'POST',signal:tmo(30000),headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,voice:st.voice.ai||'Kore'})})}catch{throw new Error('Không gọi được /api/tts')}
  const j=await r.json().catch(()=>({}));if(!r.ok||!j.audio)throw new Error(j.error||'TTS lỗi');
- if(aCache.size>60)aCache.delete(aCache.keys().next().value);aCache.set(k,j.audio);return j.audio}
-function aPlay(b64){return new Promise((res,rej)=>{const f=fx(),k=Math.pow(2,f.semi/12),url=URL.createObjectURL(pcmWav(b64,Math.round(24000*k)));aApply();
+ let o={a:j.audio,sr:24000};   // Gemini: PCM 24kHz
+ if(j.mime){   // Edge TTS: MP3 -> giải mã -> PCM 16-bit để giữ nguyên bộ chỉnh cao độ/EQ
+  const bin=atob(j.audio),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const ab=await aC.decodeAudioData(u8.buffer),f=ab.getChannelData(0),pcm=new Int16Array(f.length);
+  for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));pcm[i]=x<0?x*0x8000:x*0x7fff}
+  const by=new Uint8Array(pcm.buffer);let sb='';for(let i=0;i<by.length;i+=32768)sb+=String.fromCharCode.apply(null,by.subarray(i,i+32768));
+  o={a:btoa(sb),sr:ab.sampleRate}}
+ if(aCache.size>60)aCache.delete(aCache.keys().next().value);aCache.set(k,o);return o}
+function aPlay(o){return new Promise((res,rej)=>{const f=fx(),k=Math.pow(2,f.semi/12),url=URL.createObjectURL(pcmWav(o.a,Math.round(o.sr*k)));aApply();
  const clean=()=>{aRes=null;aA.onended=aA.onerror=null;URL.revokeObjectURL(url)};
  aRes=()=>{clean();res()};aA.onended=aRes;aA.onerror=()=>{clean();rej(new Error('audio'))};
  aA.src=url;const rt=(+st.voice.rate||1)/k;aA.defaultPlaybackRate=rt;aA.preservesPitch=aA.webkitPreservesPitch=aA.mozPreservesPitch=true;aA.playbackRate=rt;
@@ -290,8 +298,8 @@ function openSet(){const vs=voices(),ai=st.voice.eng==='ai',f=fx(),vsv=()=>LS.se
  const sl=(k,lab,min,max,step,fmt)=>`<label>${lab}: <b id="fv-${k}">${fmt(f[k])}</b></label><input type="range" data-fx="${k}" min="${min}" max="${max}" step="${step}" value="${f[k]}" style="width:100%">`;
  const db=v=>(v>0?'+':'')+v+' dB';
  modal(`<h3>Giọng đọc nhân vật</h3>
- <div class="lvs"><button class="chip ${ai?'':'on'}" data-eng="sys">Giọng máy</button><button class="chip ${ai?'on':''}" data-eng="ai">Giọng AI (Gemini)</button></div>
- ${ai?`<label>Giọng AI</label><select id="aiv">${AIV.map(v=>`<option ${v===(st.voice.ai||'Kore')?'selected':''}>${v}</option>`).join('')}</select>`
+ <div class="lvs"><button class="chip ${ai?'':'on'}" data-eng="sys">Giọng máy</button><button class="chip ${ai?'on':''}" data-eng="ai">Giọng AI (Edge / Gemini)</button></div>
+ ${ai?`<label>Giọng AI</label><select id="aiv"><optgroup label="Microsoft Edge (giọng Trung chuẩn)">${EDV.map(([v,n])=>`<option value="${v}" ${v===(st.voice.ai||'Kore')?'selected':''}>${n}</option>`).join('')}</optgroup><optgroup label="Gemini">${AIV.map(v=>`<option ${v===(st.voice.ai||'Kore')?'selected':''}>${v}</option>`).join('')}</optgroup></select>`
  :(vs.length?`<label>Giọng tiếng Trung trên máy bạn</label><select id="vs"><option value="">Tự động (ưu tiên giọng chất lượng cao)</option>${vs.map(v=>`<option value="${esc(v.name)}" ${v.name===st.voice.name?'selected':''}>${esc(v.name)} · ${v.lang}</option>`).join('')}</select>`:'<div class="vic">Chưa thấy giọng tiếng Trung. Trên iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung, tải giọng “Nâng cao”.</div>')}
  <label>Tốc độ</label><div class="lvs" id="rt">${RATES.map(r=>`<button class="chip ${st.voice.rate===r?'on':''}" data-r="${r}">${r}x</button>`).join('')}</div>
  <label>Âm lượng: <b id="vvv">${Math.round((+st.voice.vol||1)*100)}%</b></label><input type="range" id="vv" min="0.3" max="1" step="0.05" value="${+st.voice.vol||1}" style="width:100%">
