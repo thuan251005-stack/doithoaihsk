@@ -262,16 +262,61 @@ async function ttsGem(text,voice){
   if(r.status===404)throw new Error(`Gemini không tìm thấy model TTS '${TTS_MODEL}'. Hãy đổi biến GEMINI_TTS_MODEL.`);
   throw new Error(last)}
  throw new Error(last||'Gemini TTS không phản hồi, thử lại.')}
+/* ---- Giọng Microsoft Edge TTS (Xiaoxiao, Yunxi...): gọi qua WebSocket, miễn phí, không cần khóa, trả MP3 ---- */
+const crypto=require('crypto'),tls=require('tls');
+const EDGE_VOICES={Xiaoxiao:'zh-CN-XiaoxiaoNeural',Xiaoyi:'zh-CN-XiaoyiNeural',Yunxi:'zh-CN-YunxiNeural',Yunjian:'zh-CN-YunjianNeural',Yunyang:'zh-CN-YunyangNeural',Yunxia:'zh-CN-YunxiaNeural'};
+const EDGE_TOKEN='6A5AA1D4EAFF4E9FB37E23D68491D6F4',EDGE_VER=process.env.EDGE_TTS_VERSION||'143.0.3650.75',EDGE_HOST='speech.platform.bing.com';
+let EDGE_SKEW=0;
+// nhận 'Xiaoxiao', 'edge:Xiaoxiao' hoặc 'zh-CN-XiaoxiaoNeural'; trả '' nếu không phải giọng Edge
+const edgeVoice=v=>{v=String(v||'');const k=v.replace(/^edge[:-]/i,'');return EDGE_VOICES[k]||(Object.values(EDGE_VOICES).includes(v)?v:'')};
+const edgeGec=()=>{let t=Math.floor(Date.now()/1000)+EDGE_SKEW+11644473600;t-=t%300;return crypto.createHash('sha256').update((BigInt(t)*10000000n).toString()+EDGE_TOKEN).digest('hex').toUpperCase()};
+const jsDate=()=>new Date().toUTCString().replace(/^(\w+), (\d+) (\w+) (\d+) ([\d:]+) GMT$/,'$1 $3 $2 $4 $5 GMT+0000 (Coordinated Universal Time)');
+const xmlEsc=s=>s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+function edgeTts(text,voice,rate){return new Promise((resolve,reject)=>{
+ let done=false,up=false,buf=Buffer.alloc(0),audio=[],frag=null,fragOp=0,sock;
+ const timer=setTimeout(()=>fin(new Error('Edge TTS không phản hồi kịp.')),20000);
+ const fin=(e,v)=>{if(done)return;done=true;clearTimeout(timer);try{sock.destroy()}catch{}e?reject(e):resolve(v)};
+ const send=(op,data)=>{const d=Buffer.from(data),n=d.length,m=crypto.randomBytes(4);
+  const h=n<126?Buffer.from([0x80|op,0x80|n]):Buffer.from([0x80|op,0x80|126,n>>8,n&255]);
+  sock.write(Buffer.concat([h,m,d.map((x,i)=>x^m[i&3])]))};
+ const id=crypto.randomUUID().replace(/-/g,''),major=EDGE_VER.split('.')[0];
+ const p=Math.max(-50,Math.min(50,Math.round(((+rate||1)-1)*100))),rt=(p>=0?'+':'')+p+'%';
+ const path=`/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${EDGE_TOKEN}&ConnectionId=${id}&Sec-MS-GEC=${edgeGec()}&Sec-MS-GEC-Version=1-${EDGE_VER}`;
+ const start=()=>{
+  send(1,`X-Timestamp:${jsDate()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`);
+  send(1,`X-RequestId:${id}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${jsDate()}Z\r\nPath:ssml\r\n\r\n<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'><voice name='${voice}'><prosody pitch='+0Hz' rate='${rt}' volume='+0%'>${xmlEsc(text)}</prosody></voice></speak>`)};
+ const frames=()=>{for(;;){
+  if(buf.length<2)return;const op=buf[0]&15,fn=buf[0]&128;let len=buf[1]&127,off=2;
+  if(len===126){if(buf.length<4)return;len=buf.readUInt16BE(2);off=4}else if(len===127){if(buf.length<10)return;len=Number(buf.readBigUInt64BE(2));off=10}
+  if(buf.length<off+len)return;const pl=buf.subarray(off,off+len);buf=buf.subarray(off+len);
+  if(op>=8){if(op===8)return fin(new Error('Edge TTS đóng kết nối sớm.'));if(op===9)send(10,pl);continue}
+  let o=op,d=pl;
+  if(op===0){if(!frag)continue;frag.push(pl);if(!fn)continue;d=Buffer.concat(frag);o=fragOp;frag=null}else if(!fn){frag=[pl];fragOp=op;continue}
+  if(o===1){if(/Path:turn\.end/.test(d.toString('utf8'))){const a=Buffer.concat(audio);return a.length?fin(null,a):fin(new Error('Edge TTS không trả về âm thanh.'))}}
+  else if(o===2&&d.length>2){const hl=d.readUInt16BE(0);if(/Path:audio/.test(d.subarray(2,2+hl).toString('utf8'))){const x=d.subarray(2+hl);if(x.length)audio.push(x)}}}};
+ sock=tls.connect({host:EDGE_HOST,port:443,servername:EDGE_HOST},()=>sock.write(['GET '+path+' HTTP/1.1','Host: '+EDGE_HOST,'Connection: Upgrade','Upgrade: websocket','Sec-WebSocket-Version: 13','Sec-WebSocket-Key: '+crypto.randomBytes(16).toString('base64'),'Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold','Pragma: no-cache','Cache-Control: no-cache',`User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36 Edg/${major}.0.0.0`,'Accept-Language: en-US,en;q=0.9','Cookie: muid='+crypto.randomBytes(16).toString('hex').toUpperCase()+';','',''].join('\r\n')));
+ sock.on('data',c=>{buf=Buffer.concat([buf,c]);
+  if(!up){const i=buf.indexOf('\r\n\r\n');if(i<0)return;const head=buf.subarray(0,i).toString('latin1');buf=buf.subarray(i+4);
+   if(!/^HTTP\/1\.1 101/.test(head)){const st=(head.match(/^HTTP\/1\.1 (\d+)/)||[])[1],dt=(head.match(/^date:\s*(.+)$/im)||[])[1],e=new Error('Edge TTS từ chối kết nối (HTTP '+st+').');
+    if(st==='403'&&dt&&!isNaN(Date.parse(dt))){EDGE_SKEW=Math.round((Date.parse(dt)-Date.now())/1000);e.skew=true}return fin(e)}
+   up=true;start()}
+  frames()});
+ sock.on('error',e=>fin(new Error('Edge TTS lỗi mạng: '+e.message)));
+ sock.on('close',()=>fin(new Error('Edge TTS ngắt kết nối.')));
+})}
+const edgeTtsRetry=async(t,v,r)=>{try{return await edgeTts(t,v,r)}catch(e){if(e.skew)return await edgeTts(t,v,r);throw e}};
 http.createServer((req,res)=>{
   if(req.method==='POST'&&req.url==='/api/tts'){
    const jr=(c,o)=>{if(res.headersSent)return res.end();res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
    if(limited(req)||globalLimited())return jr(429,{error:'Bạn thao tác hơi nhanh, đợi một chút rồi thử lại.'});
    req.setEncoding('utf8');let tb='',tbig=false;req.on('data',c=>{if(tbig)return;tb+=c;if(tb.length>3000){tbig=true;jr(413,{error:'Yêu cầu quá dài'})}});
-   req.on('end',async()=>{if(tbig)return;try{if(!KEY)return jr(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
+   req.on('end',async()=>{if(tbig)return;try{
     let b;try{b=JSON.parse(tb||'{}')}catch{return jr(400,{error:'Dữ liệu gửi lên không hợp lệ'})}
-    const text=String((b&&b.text)||'').trim().slice(0,600),voice=TTS_VOICES.includes(b&&b.voice)?b.voice:'Kore';
+    const text=String((b&&b.text)||'').trim().slice(0,600),voice=TTS_VOICES.includes(b&&b.voice)?b.voice:'Kore',ev=edgeVoice(b&&b.voice);
     if(!text)return jr(400,{error:'Thiếu văn bản'});
-    jr(200,{audio:await ttsGem(text,voice)})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
+    if(ev){try{const mp3=await edgeTtsRetry(text,ev,b.rate);return jr(200,{audio:mp3.toString('base64'),mime:'audio/mpeg'})}catch(e){console.log('Edge TTS lỗi:',e.message);if(!KEY)throw e}}   // Edge lỗi thì tự chuyển sang Gemini nếu có khóa
+    if(!KEY)return jr(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
+    jr(200,{audio:await ttsGem(text,voice),...(ev?{fallback:true}:{})})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
    return}
  if(req.method==='POST'&&(req.url==='/api/ai'||req.url==='/api/stream'||req.url==='/api/vision'||req.url==='/api/audio')){
   if(limited(req)||globalLimited()){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'Bạn thao tác hơi nhanh, đợi một chút rồi thử lại.'}))}
