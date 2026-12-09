@@ -98,6 +98,27 @@ body.in-rf #fab{display:none}
 #sn-tabs{display:flex;gap:8px;overflow-x:auto;flex:0 0 auto;padding-bottom:8px;scrollbar-width:none}#sn-tabs .chip{font-size:14px;padding:6px 12px}
 #sn-body{flex:1;overflow-y:auto}#sn-form{display:flex;flex-direction:column;gap:8px}#sn-form textarea{height:80px;flex:0 0 auto}#sn-form input{flex:0 0 auto}
 #sn-q{margin:14px 0 4px}
+
+/* ---------- Doubao compact helper dock (mobile-first) ---------- */
+#db-dock{position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:14;display:none;font-family:inherit}
+#db-dock.visible{display:block}
+#db-toggle{width:42px;height:42px;border-radius:15px;background:#fff;border:1px solid #dbe5e9;box-shadow:0 4px 16px #132b3826;color:#087e66;font-size:16px;font-weight:900;display:grid;place-items:center}
+#db-panel{display:none;position:absolute;left:0;bottom:50px;width:min(264px,calc(100vw - 24px));padding:13px;background:#fff;border:1px solid var(--ln);border-radius:18px;box-shadow:0 10px 34px #102a3830}
+#db-dock.open #db-panel{display:block}
+.db-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;margin-bottom:6px}
+.db-head button{width:28px;height:28px;border-radius:9px;background:#f1f5f7}
+.db-note{font-size:12px;line-height:1.5;color:var(--mu);margin:0 0 10px}
+.db-act{display:flex;gap:7px;margin-top:8px}
+.db-act button,.db-act a{flex:1;text-align:center;text-decoration:none;border-radius:12px;padding:9px 8px;font-size:13px;font-weight:700;border:1px solid var(--ln);background:#f7fafb;color:var(--tx)}
+.db-act .db-primary{background:linear-gradient(90deg,var(--g),var(--g2));color:#fff;border:0}
+.db-switch{display:flex;align-items:center;gap:9px;border-top:1px solid var(--ln);margin-top:10px;padding-top:10px;font-size:13px;font-weight:700}
+.db-switch input{width:19px;height:19px;accent-color:var(--g)}
+.db-tag{font-size:10px;color:#087e66;background:#e8f8f1;border-radius:7px;padding:3px 6px}
+body.db-dock-visible #foot{padding-left:58px}
+body.db-dock-visible #rf-b{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+#site-voice-row{display:flex;align-items:center;gap:10px;background:#f1faf6;border:1px solid #d9f0e5;border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:14px;font-weight:700}
+#site-voice-row input{width:19px;height:19px;accent-color:var(--g)}
+
 </style></head><body>
 <div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v15</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
 <div class="chips" id="lvchips"></div>
@@ -120,6 +141,20 @@ body.in-rf #fab{display:none}
  <div id="rf-b"></div>
 </div>
 <button id="fab" onclick="snOpen()" aria-label="Sổ ghi chú của tôi" title="Sổ ghi chú của tôi">📒</button>
+
+<div id="db-dock" aria-label="Điều khiển Doubao">
+ <button id="db-toggle" type="button" onclick="dbTogglePanel()" aria-label="Mở bảng Doubao" title="Doubao">豆</button>
+ <div id="db-panel" role="region" aria-label="Bảng Doubao">
+  <div class="db-head"><span>豆包 · Doubao</span><button type="button" onclick="dbTogglePanel(false)" aria-label="Thu nhỏ">−</button></div>
+  <p class="db-note">Nút này được giữ nhỏ ở góc dưới trái để không che câu học. Trên iPhone, Safari không cho nhúng toàn bộ trang Doubao thành cửa sổ nổi trong trang này; Doubao sẽ mở ở tab riêng.</p>
+  <div class="db-act">
+   <a class="db-primary" href="https://www.doubao.com/chat/" target="_blank" rel="noopener noreferrer">Mở Doubao ↗</a>
+   <button type="button" onclick="dbCopyCurrent()">Copy câu hiện tại</button>
+  </div>
+  <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc chính website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
+ </div>
+</div>
+
 <div id="sn"><div class="as-card"><div class="as-head"><b>📒 Sổ ghi chú của tôi</b><div><button id="sn-copy" aria-label="Copy toàn bộ sổ" title="Copy toàn bộ sổ">📋</button><button onclick="snClose()" aria-label="Đóng">✕</button></div></div><div id="sn-tabs"></div><div id="sn-body"><div id="sn-form"></div><input class="ti" id="sn-q" placeholder="🔍 Tìm trong mục này…"><div id="sn-list"></div></div></div></div>
 <div id="toast"></div>
 <script>
@@ -128,6 +163,16 @@ const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{re
 const st={lv:0,mode:'learn',swap:LS.get('swap',false),lang:LS.get('lang','vi'),mine:LS.get('mine',[]),cache:LS.get('cache',{}),voice:LS.get('voice',{name:'',rate:1}),nb:LS.get('nb',[])};
 let pl=null,rec=null,busy=false,tt,sid=0,chatCtl=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3200)}
+
+function siteVoiceEnabled(){return st.voice.enabled!==false}
+function syncSiteVoiceUI(){const on=siteVoiceEnabled(),a=$('#db-site-voice'),b=$('#site-voice');if(a)a.checked=on;if(b)b.checked=on;const tag=$('#db-voice-state');if(tag)tag.textContent=on?'Bật':'Tắt'}
+function setSiteVoiceEnabled(on){st.voice.enabled=!!on;LS.set('voice',st.voice);if(!on){try{speechSynthesis.cancel()}catch{aStop()}}syncSiteVoiceUI();toast(on?'Đã bật giọng đọc chính của website':'Đã tắt giọng đọc chính của website')}
+function dbTogglePanel(force){const d=$('#db-dock');if(!d)return;d.classList.toggle('open',force===undefined?!d.classList.contains('open'):!!force);syncSiteVoiceUI()}
+function dbDockSync(){const show=$('#play').classList.contains('show')||$('#rf').classList.contains('show');$('#db-dock').classList.toggle('visible',show);document.body.classList.toggle('db-dock-visible',show);if(!show)$('#db-dock').classList.remove('open')}
+function dbCurrentText(){if(pl){if(pl.mode==='learn'){const m=pl.sc?.dialogue?.[pl.i];if(m?.zh)return m.zh}const h=[...(pl.hist||[])].reverse().find(x=>x.role==='npc'&&x.zh);if(h)return h.zh}
+ if(R?.cur?.zh)return R.cur.zh;return ''}
+function dbCopyCurrent(){const t=dbCurrentText().trim();if(!t)return toast('Chưa có câu tiếng Trung hiện tại để sao chép');const ok=()=>toast('Đã copy câu tiếng Trung. Hãy dán vào Doubao.');const fallback=()=>{try{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.focus();x.select();const done=document.execCommand('copy');x.remove();done?ok():toast('Safari không cho copy tự động; hãy chọn và sao chép câu trên màn hình.')}catch{toast('Không copy được câu này trên trình duyệt hiện tại.')}};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(ok,fallback);else fallback()}
+
 const tmo=ms=>{if(AbortSignal.timeout)return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
 async function ai(task,b,url='/api/ai'){let r;try{r=await fetch(url,{method:'POST',signal:tmo(75000),headers:{'Content-Type':'application/json'},body:JSON.stringify({task,...b})})}catch{throw new Error('Máy chủ không phản hồi. Nếu web vừa “ngủ”, chờ 1 phút rồi thử lại.')}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Lỗi máy chủ');return j}
 /* ---------- home ---------- */
@@ -294,14 +339,15 @@ async function aPump(){if(aBusy)return;aBusy=true;const my=aT;
 function aStop(){aT++;aBusy=false;aQ.length=0;if(aA){aA.onended=aA.onerror=null;try{aA.pause()}catch{}}if(aRes){const r=aRes;aRes=null;r()}}
 function aEnq(t,cb){aInit();try{aC.resume()}catch{}const p=aGet(t);p.catch(()=>{});aQ.push({t,p,cb});aPump()}
 if('speechSynthesis' in window){const _c=speechSynthesis.cancel.bind(speechSynthesis);speechSynthesis.cancel=()=>{aStop();_c()}}
-function say(t,cb){if(st.voice.eng==='ai'){aStop();aEnq(t,cb)}else sysSay(t,cb)}
-function sayAdd(t){if(st.voice.eng==='ai')aEnq(t);else speechSynthesis.speak(sysU(t))}
+function say(t,cb){if(!siteVoiceEnabled()){if(cb)setTimeout(cb,0);return}if(st.voice.eng==='ai'){aStop();aEnq(t,cb)}else sysSay(t,cb)}
+function sayAdd(t){if(!siteVoiceEnabled())return;if(st.voice.eng==='ai')aEnq(t);else speechSynthesis.speak(sysU(t))}
 const RATES=[0.7,0.85,1,1.2];
 function cycleRate(){const i=RATES.indexOf(st.voice.rate);st.voice.rate=RATES[(i+1)%RATES.length];LS.set('voice',st.voice);$('#rate').textContent=st.voice.rate+'x'}
 function openSet(){const vs=voices(),ai=st.voice.eng==='ai',f=fx(),vsv=()=>LS.set('voice',st.voice);
  const sl=(k,lab,min,max,step,fmt)=>`<label>${lab}: <b id="fv-${k}">${fmt(f[k])}</b></label><input type="range" data-fx="${k}" min="${min}" max="${max}" step="${step}" value="${f[k]}" style="width:100%">`;
  const db=v=>(v>0?'+':'')+v+' dB';
  modal(`<h3>Giọng đọc nhân vật</h3>
+ <label id="site-voice-row"><input id="site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)" ${siteVoiceEnabled()?'checked':''}> Bật giọng đọc chính của website</label>
  <div class="lvs"><button class="chip ${ai?'':'on'}" data-eng="sys">Giọng máy</button><button class="chip ${ai?'on':''}" data-eng="ai">Giọng AI (Edge / Gemini)</button></div>
  ${ai?`<label>Giọng AI</label><select id="aiv"><optgroup label="Microsoft Edge (giọng Trung chuẩn)">${EDV.map(([v,n])=>`<option value="${v}" ${v===(st.voice.ai||'Kore')?'selected':''}>${n}</option>`).join('')}</optgroup><optgroup label="Gemini">${AIV.map(v=>`<option ${v===(st.voice.ai||'Kore')?'selected':''}>${v}</option>`).join('')}</optgroup></select>`
  :(vs.length?`<label>Giọng tiếng Trung trên máy bạn</label><select id="vs"><option value="">Tự động (ưu tiên giọng chất lượng cao)</option>${vs.map(v=>`<option value="${esc(v.name)}" ${v.name===st.voice.name?'selected':''}>${esc(v.name)} · ${v.lang}</option>`).join('')}</select>`:'<div class="vic">Chưa thấy giọng tiếng Trung. Trên iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung, tải giọng “Nâng cao”.</div>')}
@@ -325,7 +371,7 @@ function openSet(){const vs=voices(),ai=st.voice.eng==='ai',f=fx(),vsv=()=>LS.se
  const vp=$('#vp');if(vp)vp.oninput=e=>{st.voice.pitch=+e.target.value;$('#vpv').textContent=(+e.target.value).toFixed(2);vsv()};
  M.querySelectorAll('[data-fx]').forEach(el=>el.oninput=()=>{const k=el.dataset.fx,v=+el.value;st.voice.fx={...(st.voice.fx||{}),[k]:v};vsv();aApply();const o=$('#fv-'+k);if(o)o.textContent=k==='semi'?(v>0?'+':'')+v+' nửa cung':k==='rev'?Math.round(v*100)+'%':db(v)});
  M.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{st.voice.fx={...PRE[b.dataset.pre]};vsv();aApply();openSet()});
- $('#vr').onclick=()=>{st.voice={name:'',rate:1,pitch:1,vol:1,eng:st.voice.eng,ai:st.voice.ai,fx:{}};vsv();aApply();openSet()};
+ $('#vr').onclick=()=>{st.voice={name:'',rate:1,pitch:1,vol:1,eng:st.voice.eng,ai:st.voice.ai,enabled:st.voice.enabled!==false,fx:{}};vsv();aApply();openSet()};
  $('#vt').onclick=()=>{aTest=st.voice.eng==='ai';say('你好！很高兴认识你。')}}
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
 /* micro dùng chung: thu âm gốc rồi gửi Gemini, không dùng nhận diện giọng nói của trình duyệt */
@@ -431,9 +477,9 @@ function bubble(m,last){const me=m.role==='me',lvi=pl.mode==='learn'&&pl.lang===
 function render(list){const el=$('#msgs');el.innerHTML=list.map((m,i)=>bubble(m,i===list.length-1)).join('');el._l=list;el.scrollTop=el.scrollHeight}
 $('#msgs').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const row=b.closest('.row'),i=[...$('#msgs').children].indexOf(row),m=$('#msgs')._l[i];
  if(b.dataset.a==='say')say(m.zh);else if(b.dataset.a==='ask')openAsk(m.zh);else row.classList.toggle(b.dataset.a)});
-function openPlay(sc0,mode,it){let sc=sc0;if(mode==='learn'&&st.swap)sc={...sc0,dialogue:sc0.dialogue.map(m=>({...m,role:m.role==='me'?'npc':'me'}))};sid++;askLog=[];askLine='';pl={sc,mode,lang:st.lang,i:0,hist:[],sug:[],res:{},it};$('#ntb').hidden=!(it&&ntFind(it).length);$('#rate').textContent=st.voice.rate+'x';$('#ptitle').textContent=sc.title;$('#psub').textContent=sc.partner;$('#play').classList.add('show');
+function openPlay(sc0,mode,it){let sc=sc0;if(mode==='learn'&&st.swap)sc={...sc0,dialogue:sc0.dialogue.map(m=>({...m,role:m.role==='me'?'npc':'me'}))};sid++;askLog=[];askLine='';pl={sc,mode,lang:st.lang,i:0,hist:[],sug:[],res:{},it};$('#ntb').hidden=!(it&&ntFind(it).length);$('#rate').textContent=st.voice.rate+'x';$('#ptitle').textContent=sc.title;$('#psub').textContent=sc.partner;$('#play').classList.add('show');dbDockSync();
  if(mode==='learn')stepL();else{render([]);turn()}}
-function closePlay(){pronAbort();sid++;busy=false;try{chatCtl&&chatCtl.abort()}catch{}closeAsk();try{speechSynthesis.cancel()}catch{}micAbort();$('#nt').classList.remove('show');pl=null;$('#play').classList.remove('show')}
+function closePlay(){pronAbort();sid++;busy=false;try{chatCtl&&chatCtl.abort()}catch{}closeAsk();try{speechSynthesis.cancel()}catch{}micAbort();$('#nt').classList.remove('show');pl=null;$('#play').classList.remove('show');dbDockSync()}
 function endPlay(){if(!pl)return;
  if(pl.mode==='chat'){if(pl.hist.some(h=>h.role==='me'))return feedback();toast('Hãy nói ít nhất một câu để được nhận xét');return}
  if(pl.mode==='learn'&&pl.end==null){const d=pl.sc.dialogue;if(!Object.keys(pl.res).length){toast('Bạn chưa nói câu nào để chấm. Bấm ‹ nếu muốn thoát');return}
@@ -669,9 +715,9 @@ function openReflex(){
  paint()}
 const rfNew=cfg=>({id:++rfN,cfg,queue:[],log:[],themes:shuf(RF_THEMES),ti:0,prev:[],fetching:null,phase:'load',cur:null,no:0,sum:null,drill:null});
 const rfAlive=r=>R===r;
-function rfShow(){$('#rf').classList.add('show');document.body.classList.add('in-rf')}
+function rfShow(){$('#rf').classList.add('show');document.body.classList.add('in-rf');dbDockSync()}
 function rfStart(){pronAbort();micAbort();R=rfNew({...rfCfg});rfShow();rfNext()}
-function rfClose(){R&&R.stopDrill&&R.stopDrill();rfStopAsk();rfClips.forEach(c=>URL.revokeObjectURL(c.url));rfClips.clear();clearTimeout(R&&R.auto);R=null;try{speechSynthesis.cancel()}catch{}$('#rf').classList.remove('show');document.body.classList.remove('in-rf')}
+function rfClose(){R&&R.stopDrill&&R.stopDrill();rfStopAsk();rfClips.forEach(c=>URL.revokeObjectURL(c.url));rfClips.clear();clearTimeout(R&&R.auto);R=null;try{speechSynthesis.cancel()}catch{}$('#rf').classList.remove('show');document.body.classList.remove('in-rf');dbDockSync()}
 function rfBack(){if(R&&R.phase!=='sum'&&R.log.length){rfPause();if(!confirm('Thoát mà không xem tổng kết?'))return rfResume()}rfClose()}
 function rfHead(t,s,end){$('#rf-t').textContent=t;$('#rf-s').textContent=s||'';$('#rf-end').hidden=!end}
 function rfScore(r){const ok=r.log.filter(x=>x.ok===true).length,bad=r.log.filter(x=>x.ok===false).length;return{ok,bad,unk:r.log.length-ok-bad}}
@@ -874,5 +920,5 @@ $('#sn').addEventListener('click',e=>{if(e.target.id==='sn')return snClose();con
  else if(b.id==='sn-copy'){if(!sn.list.length)return toast('Sổ đang trống');const t=Object.entries(SNF).map(([k,v])=>{const l=sn.list.filter(x=>x.k===k);return l.length?v.name+'\n'+l.map(x=>'- '+[x.a,x.b,x.c].filter(Boolean).join(' | ')).join('\n'):''}).filter(Boolean).join('\n\n');
   const no=()=>toast('Không copy được trên trình duyệt này');navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('Đã copy toàn bộ sổ'),no):no()}});
 $('#sn').addEventListener('input',e=>{const t=e.target;if(t.dataset.f){(sn.draft[sn.tab]=sn.draft[sn.tab]||{})[t.dataset.f]=t.value}else if(t.id==='sn-q'){sn.q=t.value;snList()}});
-home();
+home();syncSiteVoiceUI();dbDockSync();
 </script></body></html>
