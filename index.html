@@ -260,15 +260,15 @@ function aInit(){if(aA)return;aA=new Audio();aA.preload='auto';const AC=window.A
  const src=aC.createMediaElementSource(aA),F=(t,f,q)=>{const x=aC.createBiquadFilter();x.type=t;x.frequency.value=f;if(q)x.Q.value=q;return x},
  bass=F('lowshelf',200),mid=F('peaking',2000,1),tre=F('highshelf',6000),hp=F('highpass',20),lp=F('lowpass',20000),dry=aC.createGain(),wet=aC.createGain(),conv=aC.createConvolver(),out=aC.createGain();
  const L=aC.sampleRate*1.6|0,ir=aC.createBuffer(2,L,aC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,2.5)}conv.buffer=ir;
- src.connect(bass);bass.connect(mid);mid.connect(tre);tre.connect(hp);hp.connect(lp);lp.connect(dry);dry.connect(out);lp.connect(conv);conv.connect(wet);wet.connect(out);out.connect(aC.destination);
- aG={bass,mid,tre,hp,lp,dry,wet,out}}
-function aApply(){if(!aG)return;const f=fx(),v=+st.voice.vol>0?+st.voice.vol:1;aG.bass.gain.value=f.bass;aG.mid.gain.value=f.mid;aG.tre.gain.value=f.treb;aG.hp.frequency.value=f.hp;aG.lp.frequency.value=f.lp;aG.wet.gain.value=f.rev*.9;aG.dry.gain.value=1-f.rev*.3;aG.out.gain.value=v}
+ src.connect(bass);bass.connect(mid);mid.connect(tre);tre.connect(hp);hp.connect(lp);lp.connect(dry);dry.connect(out);conv.connect(wet);wet.connect(out);out.connect(aC.destination);
+ aG={bass,mid,tre,hp,lp,dry,wet,out,conv,rv:0}}
+function aApply(){if(!aG)return;const f=fx(),v=+st.voice.vol>0?+st.voice.vol:1;aG.bass.gain.value=f.bass;aG.mid.gain.value=f.mid;aG.tre.gain.value=f.treb;aG.hp.frequency.value=f.hp;aG.lp.frequency.value=f.lp;aG.wet.gain.value=f.rev*.9;aG.dry.gain.value=1-f.rev*.3;aG.out.gain.value=v;if(f.rev>0&&!aG.rv){aG.lp.connect(aG.conv);aG.rv=1}else if(f.rev<=0&&aG.rv){try{aG.lp.disconnect(aG.conv)}catch{}aG.rv=0}}
 function aUnlock(){if(aUnl||st.voice.eng!=='ai')return;try{aInit();aC.resume();aA.src=URL.createObjectURL(pcmWav(btoa('\0\0\0\0'),24000));aA.play().then(()=>aA.pause()).catch(()=>{});aUnl=true}catch{}}
 ['pointerdown','touchend','click'].forEach(e=>document.addEventListener(e,aUnlock,{passive:true}));
 let aTest=false;
 async function aGet(t){const o=await aGet0(t);if(aTest){aTest=false;toast('Đang phát: '+o.src+' · '+(st.voice.ai||'Kore'))}return o}
-async function aGet0(t){const k=(st.voice.ai||'Kore')+'|'+t;if(aCache.has(k))return aCache.get(k);
- let r;try{r=await fetch('/api/tts',{method:'POST',signal:tmo(30000),headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,voice:st.voice.ai||'Kore'})})}catch{throw new Error('Không gọi được /api/tts')}
+async function aGet0(t){const rate=+st.voice.rate||1,k=(st.voice.ai||'Kore')+'|'+rate+'|'+t;if(aCache.has(k))return aCache.get(k);
+ let r;try{r=await fetch('/api/tts',{method:'POST',signal:tmo(30000),headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t,voice:st.voice.ai||'Kore',rate})})}catch{throw new Error('Không gọi được /api/tts')}
  const j=await r.json().catch(()=>({}));if(!r.ok||!j.audio)throw new Error(j.error||'TTS lỗi');
  if(j.fallback){const m='Edge lỗi, đang dùng giọng Gemini: '+(j.edgeError||'không rõ lý do');console.warn(m);if(!aCache.has('warn')){aCache.set('warn',1);toast(m.slice(0,140))}}
  const isE=EDV.some(x=>x[0]===(st.voice.ai||'Kore'));
@@ -283,7 +283,7 @@ async function aGet0(t){const k=(st.voice.ai||'Kore')+'|'+t;if(aCache.has(k))ret
 function aPlay(o){return new Promise((res,rej)=>{const f=fx(),k=Math.pow(2,f.semi/12),url=URL.createObjectURL(pcmWav(o.a,Math.round(o.sr*k)));aApply();
  const clean=()=>{aRes=null;aA.onended=aA.onerror=null;URL.revokeObjectURL(url)};
  aRes=()=>{clean();res()};aA.onended=aRes;aA.onerror=()=>{clean();rej(new Error('audio'))};
- aA.src=url;const rt=(+st.voice.rate||1)/k;aA.defaultPlaybackRate=rt;aA.preservesPitch=aA.webkitPreservesPitch=aA.mozPreservesPitch=true;aA.playbackRate=rt;
+ aA.src=url;const rt=1/k;aA.defaultPlaybackRate=rt;aA.preservesPitch=aA.webkitPreservesPitch=aA.mozPreservesPitch=true;aA.playbackRate=rt;
  aA.play().catch(e=>{clean();rej(e)})})}
 async function aPump(){if(aBusy)return;aBusy=true;const my=aT;
  while(aQ.length&&my===aT){const it=aQ.shift();
