@@ -312,11 +312,11 @@ http.createServer((req,res)=>{
    req.setEncoding('utf8');let tb='',tbig=false;req.on('data',c=>{if(tbig)return;tb+=c;if(tb.length>3000){tbig=true;jr(413,{error:'Yêu cầu quá dài'})}});
    req.on('end',async()=>{if(tbig)return;try{
     let b;try{b=JSON.parse(tb||'{}')}catch{return jr(400,{error:'Dữ liệu gửi lên không hợp lệ'})}
-    const text=String((b&&b.text)||'').trim().slice(0,600),voice=TTS_VOICES.includes(b&&b.voice)?b.voice:'Kore',ev=edgeVoice(b&&b.voice);
+    const text=String((b&&b.text)||'').trim().slice(0,600),voice=TTS_VOICES.includes(b&&b.voice)?b.voice:'Kore',ev=edgeVoice(b&&b.voice);let edgeErr='';
     if(!text)return jr(400,{error:'Thiếu văn bản'});
-    if(ev){try{const mp3=await edgeTtsRetry(text,ev,b.rate);return jr(200,{audio:mp3.toString('base64'),mime:'audio/mpeg'})}catch(e){console.log('Edge TTS lỗi:',e.message);if(!KEY)throw e}}   // Edge lỗi thì tự chuyển sang Gemini nếu có khóa
+    if(ev){try{const mp3=await edgeTtsRetry(text,ev,b.rate);return jr(200,{audio:mp3.toString('base64'),mime:'audio/mpeg'})}catch(e){console.log('Edge TTS lỗi:',e.message);if(!KEY)throw e;edgeErr=e.message}}   // Edge lỗi thì tự chuyển sang Gemini nếu có khóa
     if(!KEY)return jr(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
-    jr(200,{audio:await ttsGem(text,voice),...(ev?{fallback:true}:{})})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
+    jr(200,{audio:await ttsGem(text,voice),...(ev?{fallback:true,edgeError:edgeErr}:{})})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
    return}
  if(req.method==='POST'&&(req.url==='/api/ai'||req.url==='/api/stream'||req.url==='/api/vision'||req.url==='/api/audio')){
   if(limited(req)||globalLimited()){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'Bạn thao tác hơi nhanh, đợi một chút rồi thử lại.'}))}
@@ -359,6 +359,10 @@ http.createServer((req,res)=>{
     send(200,out);
    }catch(e){send(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
   return;}
+if(req.method==='GET'&&req.url.split('?')[0]==='/api/edge-test'){(async()=>{if(limited(req)){res.writeHead(429);return res.end('slow down')}
+  const v=edgeVoice(new URL(req.url,'http://x').searchParams.get('voice')||'Xiaoxiao')||EDGE_VOICES.Xiaoxiao;let o;
+  try{const t0=Date.now(),a=await edgeTtsRetry('你好，我是小晓。',v,1);o={ok:true,voice:v,bytes:a.length,ms:Date.now()-t0,clockSkewSec:EDGE_SKEW}}catch(e){o={ok:false,voice:v,error:e.message,clockSkewSec:EDGE_SKEW,version:EDGE_VER}}
+  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(o,null,1))})();return}
 if(req.method==='GET'&&req.url==='/api/status'&&process.env.ENABLE_STATUS==='1'){(async()=>{if(limited(req)){res.writeHead(429);return res.end('slow down')}
   const o={geminiKeys:KEYS.length,geminiCheck:await Promise.all(KEYS.map(async k=>{try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':k},signal:AbortSignal.timeout(10000)});return{key:'…'+k.slice(-4),length:k.length,status:r.status,ok:r.ok}}catch(e){return{key:'…'+k.slice(-4),error:e.message}}})),model:MODEL};
   res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(o,null,1))})();return}
