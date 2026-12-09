@@ -275,8 +275,8 @@ let G={t:0,c:0};
 const globalLimited=()=>{const n=Date.now();if(n-G.t>60000)G={t:n,c:0};return ++G.c>(+process.env.GLOBAL_PER_MIN||240)};
 /* ---- Giọng AI: /api/tts (Gemini TTS -> PCM 24kHz 16-bit mono, base64) ---- */
 const TTS_MODEL=process.env.GEMINI_TTS_MODEL||'gemini-3.1-flash-tts-preview',TTS_VOICES=['Kore','Puck','Charon','Fenrir','Aoede','Leda','Orus','Zephyr'];
-async function ttsGem(text,voice,rate){const r=+rate||1,pace=r<=0.75?'very slowly and clearly, ':r<0.95?'slowly and clearly, ':r>1.1?'a bit faster than usual, ':'';
- const body=JSON.stringify({contents:[{parts:[{text:'Say '+pace+'in natural, relaxed, conversational Mandarin Chinese, like a friend chatting casually, with lively intonation and natural pauses (not like a news reader or a textbook): '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
+async function ttsGem(text,voice,rate){const r=+rate||1,pace=r<=0.75?'语速很慢，吐字清楚；':r<0.95?'语速稍慢，吐字清楚；':r>1.1?'语速比平时稍快；':'语速自然；';
+ const body=JSON.stringify({contents:[{parts:[{text:'请用地道的中国大陆普通话朗读，像土生土长的北京人和朋友聊天一样：语气轻松自然，抑扬顿挫明显，带自然的停顿、换气和口语感，不要像新闻播报或课文朗读，绝对不要带英语口音。'+pace+'只朗读冒号后面的内容：\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
  let last='',swaps=0;
  for(let t=0;t<4;t++){
   const key=pickKey();let r;
