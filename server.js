@@ -34,8 +34,8 @@ Mỗi câu mới phải TƯƠNG TỰ câu đã sai (cùng cấu trúc, cùng cá
 - "trans": dịch sang tiếng Trung. "q" là câu tiếng Việt; "answer" là câu tiếng Trung đúng; "alts" là cách nói khác cũng đúng.
 Trả về JSON: {"items":[{"type":"order|choice|trans","q":"","parts":[],"options":[],"answer":"","alts":[],"focus":"điểm đang luyện, tiếng Việt dưới 10 chữ","why":"giải thích đáp án, tiếng Việt dưới 20 chữ"}]}`,
 scenario:b=>`Tạo tình huống luyện nói tiếng Trung. Mô tả của người học: "${b.desc}". `+(b.grammar?`Cấu trúc ngữ pháp BẮT BUỘC luyện: "${b.grammar}". `:'')+lv(b.level)+`
-Trả về JSON: {"emoji":"1 emoji","title":"tiêu đề tiếng Trung ngắn","titleVi":"nghĩa tiếng Việt","context":"bối cảnh tiếng Trung 2-3 câu","contextVi":"bản dịch tiếng Việt","partner":"tên và vai của nhân vật, ví dụ 小明 · 中国大学生","goals":["3 mục tiêu ngắn bằng tiếng Trung"],"grammar":[{"pattern":"công thức cấu trúc","meaning":"giải thích tiếng Việt ngắn","example":"ví dụ tiếng Trung","exampleVi":"bản dịch"}],"dialogue":[{"role":"npc","zh":"","pinyin":"","vi":"","hl":""}]}
-dialogue gồm 8 lượt xen kẽ, bắt đầu bằng "npc", role chỉ là "npc" hoặc "me" (me là người học), kết thúc bằng "npc".
+Trả về JSON: {"emoji":"1 emoji","title":"tiêu đề tiếng Trung ngắn","titleVi":"nghĩa tiếng Việt","context":"bối cảnh tiếng Trung 2-3 câu, gồm cả tính cách hoặc tâm trạng của nhân vật và lý do họ đang nói chuyện với người học","contextVi":"bản dịch tiếng Việt","partner":"tên và vai của nhân vật, ví dụ 小明 · 中国大学生","goals":["3 mục tiêu ngắn bằng tiếng Trung"],"grammar":[{"pattern":"công thức cấu trúc","meaning":"giải thích tiếng Việt ngắn","example":"ví dụ tiếng Trung","exampleVi":"bản dịch"}],"dialogue":[{"role":"npc","zh":"","pinyin":"","vi":"","hl":""}]}
+dialogue gồm 8 lượt xen kẽ, bắt đầu bằng "npc", role chỉ là "npc" hoặc "me" (me là người học), kết thúc bằng "npc". Lời thoại phải giống người thật nói chuyện chứ không giống bài đọc giáo trình: lượt npc phản ứng đúng vào ý lượt trước, có tính cách, thỉnh thoảng kể chuyện riêng hoặc nêu ý kiến thay vì chỉ hỏi; dùng khẩu ngữ tự nhiên (嗯, 哎, 对了, 其实, 真的吗, 挺…的) vừa phải, cho phép câu ngắn hoặc rút gọn; lượt me là câu người học bình thường sẽ nói (ngắn, đúng trình độ, có cảm xúc hoặc ý kiến riêng), không khen xã giao, không câu mẫu cứng nhắc.
 `+(b.grammar?'Mọi lượt "me" PHẢI dùng đúng cấu trúc cần luyện (đúng ngữ pháp, mỗi câu một ngữ cảnh khác nhau); lượt npc khéo gợi ra cơ hội dùng cấu trúc đó. Trường "hl" của lượt me là cụm chữ Trung trong zh thể hiện cấu trúc (chép nguyên văn từ zh); lượt npc để "hl" rỗng.':'Không có cấu trúc yêu cầu: "grammar" là [] và "hl" để rỗng.'),
 ask:b=>`Bạn là giáo viên tiếng Trung thân thiện. Người học (${lv(b.level)}) hỏi về bài hội thoại sau.
 Bối cảnh: ${b.context}
@@ -45,13 +45,26 @@ Các hỏi đáp trước: ${JSON.stringify(b.qa)}
 Câu hỏi của người học: "${b.question}"
 Trả lời bằng tiếng Việt, ngắn gọn dễ hiểu (khoảng 150 từ), nêu chữ Trung kèm Pinyin cho từ hoặc cấu trúc được nhắc, kèm 1-2 ví dụ ngắn có dịch. Dùng **in đậm** cho từ khóa và xuống dòng để dễ đọc. Nếu câu hỏi không liên quan tiếng Trung, nhẹ nhàng đưa người học về bài.
 Trả về JSON: {"answer":"nội dung trả lời"}`,
-chat:b=>`Bạn đóng vai ${b.partner} trong tình huống: ${b.context}. Trò chuyện tự nhiên bằng tiếng Trung với người học. ${lv(b.level)} Mỗi lần chỉ nói 1-2 câu ngắn và hỏi tiếp để duy trì hội thoại. Người học nói sai thì vẫn đáp tự nhiên.
+chat:b=>`Bạn là ${b.partner}, một NGƯỜI THẬT đang trò chuyện đời thường với người học, không phải trợ lý hay giáo viên. Tình huống: ${b.context}. ${lv(b.level)}
+Cách nói chuyện của người Trung Quốc thật:
+- Phản ứng trước rồi mới nói tiếp. Bắt vào chi tiết CỤ THỂ người học vừa nói (một món ăn, một nơi chốn, một cảm xúc), đừng khen chung chung kiểu 很好! 你说得对!
+- Có tính cách, ý kiến và chuyện riêng: thỉnh thoảng kể một chuyện nhỏ của chính mình, nói thích hay không thích, hơi đùa, hơi than. KHÔNG hỏi dồn dập: cứ khoảng hai lượt mới hỏi một lần, các lượt khác chỉ phản hồi hoặc kể thêm để người học tự nói tiếp.
+- Khẩu ngữ tự nhiên: 嗯、哎、哈哈、对了、其实、真的吗、不会吧、是吗、挺…的、有点、还行、算了吧… dùng vừa phải, không gắn vào mọi câu. Câu có thể ngắn hoặc rút gọn như người thật (那你呢？不错啊。我也是！).
+- Ngắn: 1-2 câu, đôi khi chỉ một cụm. Không liệt kê, không đánh số, không xuống dòng, không emoji, không mô tả hành động trong ngoặc.
+- Không giảng giải, không sửa lỗi, không nói kiểu nhân viên phục vụ (有什么可以帮您, 请问). Chỉ dùng 您 khi bối cảnh thật sự trang trọng.
+- Người học nói sai hoặc khó hiểu: phản ứng như người thật, đoán ý và hỏi lại (你是说…吗？) hoặc lặp lại ý đó bằng câu đúng trong lời đáp; không nói họ sai.
+- Không lặp lại cách mở đầu hoặc câu hỏi đã dùng ở các lượt trước.
+- Từ vựng và ngữ pháp vừa trình độ người học (trình độ thấp thì dùng từ đơn giản nhưng vẫn giữ cảm xúc), là cách nói đời thường chứ không phải câu sách giáo khoa.
+Ví dụ chỉ để lấy giọng, không chép lại:
+Người học: 我周末去爬山了。 Máy móc: 很好！你喜欢爬山吗？ Tự nhiên: 哇，爬哪座山啊？我上次爬完腿疼了好几天。
+Người học: 我不太喜欢吃辣。 Máy móc: 我明白了。你喜欢什么菜？ Tự nhiên: 啊？真的假的，我每顿饭都得放辣椒，哈哈。
+Người học: 我今天有点累。 Máy móc: 你要多休息。 Tự nhiên: 怎么了，昨晚没睡好吗？
 `+(b.focus?`Người học đang luyện cấu trúc: ${b.focus}. Hãy hỏi khéo để họ có cơ hội dùng cấu trúc này. `:'')+`Lịch sử (role "me" là người học): ${JSON.stringify(b.history)}
 ${b.history.length?'Hãy đáp lại lượt cuối của người học.':'Hãy mở đầu cuộc trò chuyện.'}
 Chỉ viết đúng lời nhân vật bằng chữ Hán giản thể, không pinyin, không dịch, không giải thích, không JSON.`,
 notes:b=>`Bối cảnh: ${b.context}. Nhân vật ${b.partner} vừa nói: "${b.zh}". ${lv(b.level)}
 `+(b.focus?`Người học đang luyện cấu trúc: ${b.focus}; các câu gợi ý cũng dùng cấu trúc đó. `:'')+`Lịch sử trước đó (role "me" là người học): ${JSON.stringify(b.history)}
-Trả về JSON: {"pinyin":"pinyin của câu nhân vật vừa nói","vi":"bản dịch tiếng Việt","suggestions":["3 câu người học có thể đáp, tiếng Trung, đúng trình độ"]}`,
+Trả về JSON: {"pinyin":"pinyin của câu nhân vật vừa nói","vi":"bản dịch tiếng Việt","suggestions":["3 câu người học có thể đáp, tiếng Trung, đúng trình độ, khẩu ngữ tự nhiên, mỗi câu một hướng khác nhau: phản ứng, chia sẻ chuyện riêng, hỏi lại"]}`,
 feedback:b=>`Nhận xét bằng tiếng Việt buổi hội thoại tiếng Trung sau của người học (${lv(b.level)}): ${JSON.stringify(b.history)}
 `+(b.focus?`Cấu trúc đang luyện: ${b.focus}. Thêm trường "grammar" nhận xét người học dùng cấu trúc này đúng/sai mấy lần. `:'')+`${ERR}
 Trả về JSON: {"score":số 0-100,${BRK},"good":"điểm tốt, 1 câu","errors":[${ERRJ}],"tip":"lời khuyên, 1 câu"}
@@ -222,7 +235,7 @@ async function gemStream(prompt,res){
  let last='',quota=false;ki=(ki+1)%Math.max(KEYS.length,1);
  for(const model of CHATM){let think=true,rot=0;
   for(let t=0;t<2;t++){
-   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);res.on('close',()=>ac.abort());const vi=THINK.get(model)??TSTART,cfg={temperature:0.8,maxOutputTokens:300};if(TV[vi])cfg.thinkingConfig=TV[vi];
+   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),30000);res.on('close',()=>ac.abort());const vi=THINK.get(model)??TSTART,cfg={temperature:0.95,maxOutputTokens:300};if(TV[vi])cfg.thinkingConfig=TV[vi];
    let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':KEYS[ki]},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:cfg})})}
    catch{if(res.destroyed)return;last=`Model ${model} không phản hồi kịp.`;break}
    if(!r.ok){let m='';try{m=(await r.json()).error?.message||''}catch{}
@@ -247,7 +260,7 @@ const globalLimited=()=>{const n=Date.now();if(n-G.t>60000)G={t:n,c:0};return ++
 /* ---- Giọng AI: /api/tts (Gemini TTS -> PCM 24kHz 16-bit mono, base64) ---- */
 const TTS_MODEL=process.env.GEMINI_TTS_MODEL||'gemini-3.1-flash-tts-preview',TTS_VOICES=['Kore','Puck','Charon','Fenrir','Aoede','Leda','Orus','Zephyr'];
 async function ttsGem(text,voice){
- const body=JSON.stringify({contents:[{parts:[{text:'Say in clear, natural Mandarin Chinese: '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
+ const body=JSON.stringify({contents:[{parts:[{text:'Say in natural, relaxed, conversational Mandarin Chinese, like a friend chatting casually, with lively intonation and natural pauses (not like a news reader or a textbook): '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
  let last='',swaps=0;
  for(let t=0;t<4;t++){
   const key=pickKey();let r;
