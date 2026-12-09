@@ -278,7 +278,7 @@ async function ttsGem(text,voice){
 /* ---- Giọng Microsoft Edge TTS (Xiaoxiao, Yunxi...): gọi qua WebSocket, miễn phí, không cần khóa, trả MP3 ---- */
 const crypto=require('crypto'),tls=require('tls');
 const EDGE_VOICES={Xiaoxiao:'zh-CN-XiaoxiaoNeural',Xiaoyi:'zh-CN-XiaoyiNeural',Yunxi:'zh-CN-YunxiNeural',Yunjian:'zh-CN-YunjianNeural',Yunyang:'zh-CN-YunyangNeural',Yunxia:'zh-CN-YunxiaNeural'};
-const EDGE_TOKEN='6A5AA1D4EAFF4E9FB37E23D68491D6F4',EDGE_VER=process.env.EDGE_TTS_VERSION||'143.0.3650.75',EDGE_HOST='speech.platform.bing.com';
+const EDGE_TOKEN='6A5AA1D4EAFF4E9FB37E23D68491D6F4',EDGE_VER=process.env.EDGE_TTS_VERSION||'143.0.3650.75',EDGE_HOST='api.msedgeservices.com';
 let EDGE_SKEW=0;
 // nhận 'Xiaoxiao', 'edge:Xiaoxiao' hoặc 'zh-CN-XiaoxiaoNeural'; trả '' nếu không phải giọng Edge
 const edgeVoice=v=>{v=String(v||'');const k=v.replace(/^edge[:-]/i,'');return EDGE_VOICES[k]||(Object.values(EDGE_VOICES).includes(v)?v:'')};
@@ -294,7 +294,7 @@ function edgeTts(text,voice,rate){return new Promise((resolve,reject)=>{
   sock.write(Buffer.concat([h,m,d.map((x,i)=>x^m[i&3])]))};
  const id=crypto.randomUUID().replace(/-/g,''),major=EDGE_VER.split('.')[0];
  const p=Math.max(-50,Math.min(50,Math.round(((+rate||1)-1)*100))),rt=(p>=0?'+':'')+p+'%';
- const path=`/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=${EDGE_TOKEN}&ConnectionId=${id}&Sec-MS-GEC=${edgeGec()}&Sec-MS-GEC-Version=1-${EDGE_VER}`;
+ const path=`/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key=${EDGE_TOKEN}&ConnectionId=${id}&Sec-MS-GEC=${edgeGec()}&Sec-MS-GEC-Version=1-${EDGE_VER}`;   // từ 10/2026 Microsoft chuyển sang host mới; token gửi bằng Ocp-Apim-Subscription-Key
  const start=()=>{
   send(1,`X-Timestamp:${jsDate()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`);
   send(1,`X-RequestId:${id}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${jsDate()}Z\r\nPath:ssml\r\n\r\n<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='zh-CN'><voice name='${voice}'><prosody pitch='+0Hz' rate='${rt}' volume='+0%'>${xmlEsc(text)}</prosody></voice></speak>`)};
@@ -310,7 +310,7 @@ function edgeTts(text,voice,rate){return new Promise((resolve,reject)=>{
  sock=tls.connect({host:EDGE_HOST,port:443,servername:EDGE_HOST},()=>sock.write(['GET '+path+' HTTP/1.1','Host: '+EDGE_HOST,'Connection: Upgrade','Upgrade: websocket','Sec-WebSocket-Version: 13','Sec-WebSocket-Key: '+crypto.randomBytes(16).toString('base64'),'Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold','Pragma: no-cache','Cache-Control: no-cache',`User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36 Edg/${major}.0.0.0`,'Accept-Language: en-US,en;q=0.9','Cookie: muid='+crypto.randomBytes(16).toString('hex').toUpperCase()+';','',''].join('\r\n')));
  sock.on('data',c=>{buf=Buffer.concat([buf,c]);
   if(!up){const i=buf.indexOf('\r\n\r\n');if(i<0)return;const head=buf.subarray(0,i).toString('latin1');buf=buf.subarray(i+4);
-   if(!/^HTTP\/1\.1 101/.test(head)){const st=(head.match(/^HTTP\/1\.1 (\d+)/)||[])[1],dt=(head.match(/^date:\s*(.+)$/im)||[])[1],e=new Error('Edge TTS từ chối kết nối (HTTP '+st+').');
+   if(!/^HTTP\/1\.1 101/.test(head)){const st=(head.match(/^HTTP\/1\.1 (\d+)/)||[])[1],dt=(head.match(/^date:\s*(.+)$/im)||[])[1],e=new Error('Edge TTS từ chối kết nối (HTTP '+st+(st==='429'?', bị giới hạn tần suất, thử lại sau':'')+').');
     if(st==='403'&&dt&&!isNaN(Date.parse(dt))){EDGE_SKEW=Math.round((Date.parse(dt)-Date.now())/1000);e.skew=true}return fin(e)}
    up=true;start()}
   frames()});
