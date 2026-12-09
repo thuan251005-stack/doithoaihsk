@@ -259,8 +259,8 @@ let G={t:0,c:0};
 const globalLimited=()=>{const n=Date.now();if(n-G.t>60000)G={t:n,c:0};return ++G.c>(+process.env.GLOBAL_PER_MIN||240)};
 /* ---- Giọng AI: /api/tts (Gemini TTS -> PCM 24kHz 16-bit mono, base64) ---- */
 const TTS_MODEL=process.env.GEMINI_TTS_MODEL||'gemini-3.1-flash-tts-preview',TTS_VOICES=['Kore','Puck','Charon','Fenrir','Aoede','Leda','Orus','Zephyr'];
-async function ttsGem(text,voice){
- const body=JSON.stringify({contents:[{parts:[{text:'Say in natural, relaxed, conversational Mandarin Chinese, like a friend chatting casually, with lively intonation and natural pauses (not like a news reader or a textbook): '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
+async function ttsGem(text,voice,rate){const r=+rate||1,pace=r<=0.75?'very slowly and clearly, ':r<0.95?'slowly and clearly, ':r>1.1?'a bit faster than usual, ':'';
+ const body=JSON.stringify({contents:[{parts:[{text:'Say '+pace+'in natural, relaxed, conversational Mandarin Chinese, like a friend chatting casually, with lively intonation and natural pauses (not like a news reader or a textbook): '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:voice}}}}});
  let last='',swaps=0;
  for(let t=0;t<4;t++){
   const key=pickKey();let r;
@@ -329,7 +329,7 @@ http.createServer((req,res)=>{
     if(!text)return jr(400,{error:'Thiếu văn bản'});
     if(ev){try{const mp3=await edgeTtsRetry(text,ev,b.rate);return jr(200,{audio:mp3.toString('base64'),mime:'audio/mpeg'})}catch(e){console.log('Edge TTS lỗi:',e.message);if(!KEY)throw e;edgeErr=e.message}}   // Edge lỗi thì tự chuyển sang Gemini nếu có khóa
     if(!KEY)return jr(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
-    jr(200,{audio:await ttsGem(text,voice),...(ev?{fallback:true,edgeError:edgeErr}:{})})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
+    jr(200,{audio:await ttsGem(text,voice,b.rate),...(ev?{fallback:true,edgeError:edgeErr}:{})})}catch(e){jr(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
    return}
  if(req.method==='POST'&&(req.url==='/api/ai'||req.url==='/api/stream'||req.url==='/api/vision'||req.url==='/api/audio')){
   if(limited(req)||globalLimited()){res.writeHead(429,{'Content-Type':'application/json'});return res.end(JSON.stringify({error:'Bạn thao tác hơi nhanh, đợi một chút rồi thử lại.'}))}
