@@ -99,23 +99,26 @@ body.in-rf #fab{display:none}
 #sn-body{flex:1;overflow-y:auto}#sn-form{display:flex;flex-direction:column;gap:8px}#sn-form textarea{height:80px;flex:0 0 auto}#sn-form input{flex:0 0 auto}
 #sn-q{margin:14px 0 4px}
 
-/* ---------- Doubao compact helper dock (mobile-first) ---------- */
-#db-dock{position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:14;display:none;font-family:inherit}
-#db-dock.visible{display:block}
-#db-toggle{width:42px;height:42px;border-radius:15px;background:#fff;border:1px solid #dbe5e9;box-shadow:0 4px 16px #132b3826;color:#087e66;font-size:16px;font-weight:900;display:grid;place-items:center}
-#db-panel{display:none;position:absolute;left:0;bottom:50px;width:min(264px,calc(100vw - 24px));padding:13px;background:#fff;border:1px solid var(--ln);border-radius:18px;box-shadow:0 10px 34px #102a3830}
-#db-dock.open #db-panel{display:block}
-.db-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;margin-bottom:6px}
-.db-head button{width:28px;height:28px;border-radius:9px;background:#f1f5f7}
-.db-note{font-size:12px;line-height:1.5;color:var(--mu);margin:0 0 10px}
-.db-act{display:flex;gap:7px;margin-top:8px}
-.db-act button,.db-act a{flex:1;text-align:center;text-decoration:none;border-radius:12px;padding:9px 8px;font-size:13px;font-weight:700;border:1px solid var(--ln);background:#f7fafb;color:var(--tx)}
-.db-act .db-primary{background:linear-gradient(90deg,var(--g),var(--g2));color:#fff;border:0}
-.db-switch{display:flex;align-items:center;gap:9px;border-top:1px solid var(--ln);margin-top:10px;padding-top:10px;font-size:13px;font-weight:700}
-.db-switch input{width:19px;height:19px;accent-color:var(--g)}
-.db-tag{font-size:10px;color:#087e66;background:#e8f8f1;border-radius:7px;padding:3px 6px}
-body.db-dock-visible #foot{padding-left:58px}
-body.db-dock-visible #rf-b{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+/* ---------- Doubao real iframe dock (experimental) ---------- */
+#db-dock{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:24;display:none;width:174px;height:154px;font-family:inherit;background:#fff;border:1px solid #dbe5e9;border-radius:15px;overflow:hidden;box-shadow:0 5px 20px #132b3830}
+#db-dock.visible{display:flex;flex-direction:column}
+#db-dock.expanded{width:min(96vw,460px);height:min(68dvh,680px)}
+.db-head{height:30px;flex:0 0 30px;display:flex;align-items:center;gap:5px;padding:0 6px 0 9px;background:#f7fafb;border-bottom:1px solid var(--ln);font-size:12px;font-weight:800}
+.db-head .db-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.db-head .db-status{font-size:9px;font-weight:600;color:#0a9b66;white-space:nowrap}
+.db-head button{width:25px;height:24px;flex:0 0 25px;border-radius:7px;background:#eaf0f2;font-size:14px;line-height:1}
+#db-frame-shell{position:relative;flex:1;min-height:0;background:#fff}
+#db-frame{display:block;width:100%;height:100%;border:0;background:#fff}
+.db-foot{height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:2px 6px;border-top:1px solid var(--ln);background:#fff}
+.db-foot button,.db-foot a{font-size:10px;font-weight:700;text-decoration:none;border:1px solid var(--ln);border-radius:7px;padding:3px 6px;white-space:nowrap}
+.db-foot a{margin-left:auto;color:#087e66}
+.db-switch{height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:0 7px;border-top:1px solid var(--ln);font-size:10px;font-weight:700;background:#f8fbfa}
+.db-switch input{width:15px;height:15px;margin:0;accent-color:var(--g)}
+.db-tag{margin-left:auto;font-size:9px;color:#087e66;background:#e8f8f1;border-radius:6px;padding:2px 5px}
+body.db-dock-visible #foot{padding-left:184px;min-height:118px}
+body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
+@media(max-width:390px){#db-dock{width:160px;height:146px}body.db-dock-visible #foot{padding-left:168px}}
+
 #site-voice-row{display:flex;align-items:center;gap:10px;background:#f1faf6;border:1px solid #d9f0e5;border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:14px;font-weight:700}
 #site-voice-row input{width:19px;height:19px;accent-color:var(--g)}
 
@@ -142,17 +145,17 @@ body.db-dock-visible #rf-b{padding-bottom:calc(90px + env(safe-area-inset-bottom
 </div>
 <button id="fab" onclick="snOpen()" aria-label="Sổ ghi chú của tôi" title="Sổ ghi chú của tôi">📒</button>
 
-<div id="db-dock" aria-label="Điều khiển Doubao">
- <button id="db-toggle" type="button" onclick="dbTogglePanel()" aria-label="Mở bảng Doubao" title="Doubao">豆</button>
- <div id="db-panel" role="region" aria-label="Bảng Doubao">
-  <div class="db-head"><span>豆包 · Doubao</span><button type="button" onclick="dbTogglePanel(false)" aria-label="Thu nhỏ">−</button></div>
-  <p class="db-note">Nút này được giữ nhỏ ở góc dưới trái để không che câu học. Trên iPhone, Safari không cho nhúng toàn bộ trang Doubao thành cửa sổ nổi trong trang này; Doubao sẽ mở ở tab riêng.</p>
-  <div class="db-act">
-   <a class="db-primary" href="https://www.doubao.com/chat/" target="_blank" rel="noopener noreferrer">Mở Doubao ↗</a>
-   <button type="button" onclick="dbCopyCurrent()">Copy câu hiện tại</button>
-  </div>
-  <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc chính website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
+<div id="db-dock" class="minimized" aria-label="Cửa sổ Doubao được nhúng thử nghiệm">
+ <div class="db-head">
+  <span class="db-name">豆包 · Doubao</span><span class="db-status" id="db-status">Đang chờ mở</span>
+  <button type="button" onclick="dbTogglePanel(true)" aria-label="Phóng to cửa sổ Doubao" title="Phóng to">⤢</button>
+  <button type="button" onclick="dbTogglePanel(false)" aria-label="Thu nhỏ cửa sổ Doubao" title="Thu nhỏ">−</button>
  </div>
+ <div id="db-frame-shell">
+  <iframe id="db-frame" title="Cuộc trò chuyện Doubao đã cài sẵn lệnh đọc lại" data-src="https://www.doubao.com/chat/38459359654819842" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-read; clipboard-write; microphone"></iframe>
+ </div>
+ <div class="db-foot"><button type="button" onclick="dbCopyCurrent()">Copy câu hiện tại</button><a href="https://www.doubao.com/chat/38459359654819842" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
+ <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
 </div>
 
 <div id="sn"><div class="as-card"><div class="as-head"><b>📒 Sổ ghi chú của tôi</b><div><button id="sn-copy" aria-label="Copy toàn bộ sổ" title="Copy toàn bộ sổ">📋</button><button onclick="snClose()" aria-label="Đóng">✕</button></div></div><div id="sn-tabs"></div><div id="sn-body"><div id="sn-form"></div><input class="ti" id="sn-q" placeholder="🔍 Tìm trong mục này…"><div id="sn-list"></div></div></div></div>
@@ -167,8 +170,9 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 function siteVoiceEnabled(){return st.voice.enabled!==false}
 function syncSiteVoiceUI(){const on=siteVoiceEnabled(),a=$('#db-site-voice'),b=$('#site-voice');if(a)a.checked=on;if(b)b.checked=on;const tag=$('#db-voice-state');if(tag)tag.textContent=on?'Bật':'Tắt'}
 function setSiteVoiceEnabled(on){st.voice.enabled=!!on;LS.set('voice',st.voice);if(!on){try{speechSynthesis.cancel()}catch{aStop()}}syncSiteVoiceUI();toast(on?'Đã bật giọng đọc chính của website':'Đã tắt giọng đọc chính của website')}
-function dbTogglePanel(force){const d=$('#db-dock');if(!d)return;d.classList.toggle('open',force===undefined?!d.classList.contains('open'):!!force);syncSiteVoiceUI()}
-function dbDockSync(){const show=$('#play').classList.contains('show')||$('#rf').classList.contains('show');$('#db-dock').classList.toggle('visible',show);document.body.classList.toggle('db-dock-visible',show);if(!show)$('#db-dock').classList.remove('open')}
+function dbEnsureFrame(){const f=$('#db-frame');if(!f||f.dataset.loaded)return;f.src=f.dataset.src;f.dataset.loaded='1';const stt=$('#db-status');if(stt)stt.textContent='Thử nhúng';}
+function dbTogglePanel(expand){const d=$('#db-dock');if(!d)return;dbEnsureFrame();d.classList.toggle('expanded',!!expand);syncSiteVoiceUI()}
+function dbDockSync(){const show=$('#play').classList.contains('show')||$('#rf').classList.contains('show');$('#db-dock').classList.toggle('visible',show);document.body.classList.toggle('db-dock-visible',show);if(show)dbEnsureFrame()}
 function dbCurrentText(){if(pl){if(pl.mode==='learn'){const m=pl.sc?.dialogue?.[pl.i];if(m?.zh)return m.zh}const h=[...(pl.hist||[])].reverse().find(x=>x.role==='npc'&&x.zh);if(h)return h.zh}
  if(R?.cur?.zh)return R.cur.zh;return ''}
 function dbCopyCurrent(){const t=dbCurrentText().trim();if(!t)return toast('Chưa có câu tiếng Trung hiện tại để sao chép');const ok=()=>toast('Đã copy câu tiếng Trung. Hãy dán vào Doubao.');const fallback=()=>{try{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.focus();x.select();const done=document.execCommand('copy');x.remove();done?ok():toast('Safari không cho copy tự động; hãy chọn và sao chép câu trên màn hình.')}catch{toast('Không copy được câu này trên trình duyệt hiện tại.')}};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(ok,fallback);else fallback()}
