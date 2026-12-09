@@ -5,6 +5,23 @@ const sec=n=>{let v=process.env[n]||'';if(!v)for(const p of ['/etc/secrets/'+n,p
 // Xoay vòng nhiều khóa Gemini: GEMINI_API_KEYS=khoa1,khoa2,khoa3 (hoặc một khóa trong GEMINI_API_KEY)
 let ki=0;const KEYS=[...new Set([sec('GEMINI_API_KEYS'),sec('GEMINI_API_KEY')].join(',').split(/[\s,;|]+/).filter(Boolean))],KEY=KEYS[0]||'',MODEL=process.env.GEMINI_MODEL||'gemini-flash-latest',PORT=process.env.PORT||3000;
 const lv=n=>`Trình độ HSK 3.0 bậc ${n} (hệ 9 bậc theo Tiêu chuẩn trình độ tiếng Trung giáo dục quốc tế 2021; bậc 1-3 sơ cấp, 4-6 trung cấp, 7-9 cao cấp): chỉ dùng từ vựng và ngữ pháp trong phạm vi bậc ${n} (bậc 1-2: câu rất ngắn 4-10 chữ; bậc 3-4: độ dài vừa; bậc 5+: tự nhiên, phong phú). Chữ giản thể.`;
+// Hồ sơ nói chuyện theo từng bậc HSK 3.0: giúp AI nói tự nhiên NHƯNG đúng vốn từ và ngữ pháp của bậc đã chọn
+const LVP={
+1:{len:'3-8 chữ, một ý',v:'khoảng 500 từ cơ bản nhất (gia đình, ăn uống, số, giờ, ngày, mua đồ, nơi chốn quen thuộc, sở thích đơn giản)',ok:'câu đơn: 是, 有, 在, 想, 喜欢, 会, 吗, 呢, 很, 不, 没, 也, 都, 和, 了 đơn giản, 几/什么/哪儿/谁/多少/怎么',no:'把, 被, 比, 虽然…但是, 因为…所以, 如果…就, 连…都, bổ ngữ xu hướng hoặc khả năng, thành ngữ, tiếng lóng, từ sách vở',st:'phản ứng cực ngắn 哇, 真的？, 是吗？, 好啊！, 我也是！, 哈哈, 嗯, 啊; hay nhắc lại một phần lời người học; một lượt = một phản ứng + tối đa một câu hỏi rất ngắn',ex:'Người học: 我喜欢吃面条。 → 哇，我也喜欢！你常吃吗？ | Người học: 我今天很累。 → 是吗？那你早点休息吧！'},
+2:{len:'5-12 chữ, 1-2 câu ngắn',v:'khoảng 1.270 từ (sinh hoạt hằng ngày, thời tiết, đi lại, mua sắm, học tập và công việc cơ bản)',ok:'thêm 在/正在, 过, 了 hoàn thành, 要/可以/应该, 比 đơn giản, 一起, 吧, 还, 就, 太…了, 有点儿, 一点儿, 因为…所以 đơn giản, bổ ngữ kết quả đơn giản (吃完, 看到), 得 đơn giản (说得好)',no:'把, 被, 连…都, 虽然…但是 dài, thành ngữ, từ sách vở, câu có nhiều mệnh đề lồng nhau',st:'đuôi câu 吧, 啊, 呢, 啦; phản ứng 真的吗？, 不会吧！, 对啊, 是啊, 还行, 太好了！; một câu phản hồi + một câu kể ngắn về mình',ex:'Người học: 我昨天去商店买衣服了。 → 是吗？买了什么？我最近也想买一件。 | Người học: 我不太喜欢吃辣的。 → 啊？真的吗？我每天都吃辣的，哈哈。'},
+3:{len:'8-16 chữ, 1-2 câu',v:'khoảng 2.250 từ (đời sống đầy đủ, du lịch, khám bệnh, công việc, kế hoạch, cảm xúc cơ bản)',ok:'thêm 把 và 被 đơn giản, 虽然…但是, 如果…就, 一边…一边, 越来越, 比较, 觉得, 听说, 着, bổ ngữ xu hướng và khả năng thông dụng (听不懂, 出去), 先…再…, 只要…就, 快…了',no:'连…都, 何况, 与其…不如, thành ngữ (trừ vài cụm rất thông dụng), từ trừu tượng hoặc sách vở',st:'对了, 其实, 不会吧, 挺…的, 有点, 还行, 算了, 哎呀, 就是, 那个… (ngập ngừng nhẹ); thỉnh thoảng kể một chuyện nhỏ của mình trong 1 câu',ex:'Người học: 我周末去爬山了。 → 哇，爬哪座山啊？我上次去，累得不想动，哈哈。 | Người học: 我最近有点忙。 → 怎么了，工作很多吗？'},
+4:{len:'10-20 chữ, 1-2 câu, được dùng câu ghép',v:'khoảng 3.250 từ (công việc, học tập, xã hội, ý kiến cá nhân đơn giản, kinh nghiệm)',ok:'thêm 连…都, 不但…而且, 既然…就, 除非, 否则, 难怪, 幸亏, 简直, 原来, 竟然, 本来, 反正, 万一, 对…来说, 一旦',no:'từ trang trọng hoặc sách vở (因此, 然而, 鉴于), thành ngữ lạ; thành ngữ chỉ tối đa 1 cụm rất thông dụng và chỉ khi hợp ngữ cảnh',st:'算了吧, 随便, 无所谓, 差不多, 好像, 对对对, 可不是嘛, 说实话; nêu ý kiến kèm lý do ngắn; hơi đùa hoặc hơi than',ex:'Người học: 我不太喜欢吃辣。 → 啊？不会吧，我每顿饭都得放辣椒，不吃辣简直没法活，哈哈。 | Người học: 我想换工作。 → 真的假的？是不是最近太累了？'},
+5:{len:'12-25 chữ, 1-3 câu',v:'khoảng 4.300 từ (xã hội, văn hóa, giáo dục, công nghệ, tâm lý, kinh tế đời thường)',ok:'thêm 何况, 与其…不如, 反而, 毕竟, 倒是, 未必, 以免, 无论…都, 尽管…还是; thành ngữ và quán ngữ thông dụng dùng vừa phải (马马虎虎, 说来话长, 一举两得)',no:'từ văn viết quá trang trọng, thành ngữ hiếm, tiếng lóng quá mới',st:'nói lửng và tự sửa lời (就是…怎么说呢), đồng tình có điều kiện (话是这么说，不过…), phản bác nhẹ, tiếng lóng giới trẻ thông dụng (靠谱, 给力, 离谱, 佛系) rất vừa phải',ex:'Người học: 我最近工作压力有点大。 → 唉，我懂。我前阵子也是，天天加班，后来干脆换了个节奏，反而轻松多了。'},
+6:{len:'15-30 chữ, 1-3 câu',v:'khoảng 5.450 từ (hầu hết đề tài đời thường và xã hội)',ok:'ngữ pháp đầy đủ, câu dài nhưng vẫn là lời nói; thành ngữ, tục ngữ, 歇后语 thông dụng; ẩn ý và mỉa mai nhẹ',no:'văn phong sách vở, từ chuyên ngành hiếm',st:'tiếng lóng mạng phổ biến (绝了, 离谱, 笑死我了, 破防, 内卷); nói giảm nói tránh; chuyển ý bất ngờ như người thật',ex:'Người học: 我觉得现在年轻人太焦虑了。 → 可不是嘛，大家都在比，毕竟房价摆在那儿。不过话说回来，焦虑也不全是坏事吧？'},
+7:{len:'tự nhiên như người bản xứ, câu ngắn dài đan xen',v:'vốn từ rộng (bậc 7-9), kể cả từ trừu tượng khi cần',ok:'dùng tự do: thành ngữ, tục ngữ, 歇后语, tiếng lóng mạng, câu cụt, nói lửng, ẩn ý, châm biếm, chơi chữ, 儿化 nếu nhân vật là người miền Bắc',no:'văn viết, giọng diễn thuyết, giọng báo chí',st:'đổi chủ đề giữa chừng, ngắt lời, nói một nửa câu, phản ứng bằng một tiếng; bàn đề tài trừu tượng nhưng vẫn bằng lời nói',ex:'Người học: 现在的年轻人都想躺平。 → 躺平？说得容易。真躺下去了，房租谁给你交啊，哈哈。'}
+};
+const lvc=(n,ex)=>{const p=LVP[Math.min(Math.max(+n||3,1),7)];return `HỒ SƠ NÓI CHUYỆN BẬC ${n} (bắt buộc tuân thủ):
+- Độ dài mỗi lượt: ${p.len}.
+- Vốn từ: ${p.v}.
+- Ngữ pháp được dùng: ${p.ok}.
+- TUYỆT ĐỐI KHÔNG dùng: ${p.no}.
+- Cách tạo cảm giác tự nhiên ở bậc này: ${p.st}.`+(ex?`
+- Ví dụ lấy giọng, không chép lại: ${p.ex}`:'')};
 const ERR='Mỗi lỗi có "type" là một trong: "Ngữ pháp", "Từ vựng", "Sai chữ", "Nội dung". Chỉ nêu lỗi thật sự (không bịa, không bắt lỗi dấu câu hay viết hoa); câu đúng thì không đưa vào. Lời người học có thể đến từ nhận diện giọng nói nên bỏ qua dấu câu; chữ đồng âm sai nhỏ thì ghi "Sai chữ".';
 const ERRJ='{"type":"Ngữ pháp|Từ vựng|Sai chữ|Nội dung","said":"đoạn người học nói hoặc viết sai","better":"cách sửa bằng tiếng Trung","why":"giải thích tiếng Việt dưới 20 chữ"}';
 const BRK='"breakdown":{"grammar":số 0-100,"vocab":số 0-100,"content":số 0-100}';
@@ -33,9 +50,9 @@ Mỗi câu mới phải TƯƠNG TỰ câu đã sai (cùng cấu trúc, cùng cá
 - "choice": chọn từ điền chỗ trống (cho lỗi dùng từ, ngữ pháp). "q" là câu tiếng Trung có đúng một chỗ trống ____ kèm nghĩa tiếng Việt trong ngoặc; "options" là 4 lựa chọn khác nhau, CHỈ MỘT lựa chọn đúng; "answer" chép nguyên văn lựa chọn đúng.
 - "trans": dịch sang tiếng Trung. "q" là câu tiếng Việt; "answer" là câu tiếng Trung đúng; "alts" là cách nói khác cũng đúng.
 Trả về JSON: {"items":[{"type":"order|choice|trans","q":"","parts":[],"options":[],"answer":"","alts":[],"focus":"điểm đang luyện, tiếng Việt dưới 10 chữ","why":"giải thích đáp án, tiếng Việt dưới 20 chữ"}]}`,
-scenario:b=>`Tạo tình huống luyện nói tiếng Trung. Mô tả của người học: "${b.desc}". `+(b.grammar?`Cấu trúc ngữ pháp BẮT BUỘC luyện: "${b.grammar}". `:'')+lv(b.level)+`
+scenario:b=>`Tạo tình huống luyện nói tiếng Trung. Mô tả của người học: "${b.desc}". `+(b.grammar?`Cấu trúc ngữ pháp BẮT BUỘC luyện: "${b.grammar}". `:'')+lv(b.level)+' '+lvc(b.level)+`
 Trả về JSON: {"emoji":"1 emoji","title":"tiêu đề tiếng Trung ngắn","titleVi":"nghĩa tiếng Việt","context":"bối cảnh tiếng Trung 2-3 câu, gồm cả tính cách hoặc tâm trạng của nhân vật và lý do họ đang nói chuyện với người học","contextVi":"bản dịch tiếng Việt","partner":"tên và vai của nhân vật, ví dụ 小明 · 中国大学生","goals":["3 mục tiêu ngắn bằng tiếng Trung"],"grammar":[{"pattern":"công thức cấu trúc","meaning":"giải thích tiếng Việt ngắn","example":"ví dụ tiếng Trung","exampleVi":"bản dịch"}],"dialogue":[{"role":"npc","zh":"","pinyin":"","vi":"","hl":""}]}
-dialogue gồm 8 lượt xen kẽ, bắt đầu bằng "npc", role chỉ là "npc" hoặc "me" (me là người học), kết thúc bằng "npc". Lời thoại phải giống người thật nói chuyện chứ không giống bài đọc giáo trình: lượt npc phản ứng đúng vào ý lượt trước, có tính cách, thỉnh thoảng kể chuyện riêng hoặc nêu ý kiến thay vì chỉ hỏi; dùng khẩu ngữ tự nhiên (嗯, 哎, 对了, 其实, 真的吗, 挺…的) vừa phải, cho phép câu ngắn hoặc rút gọn; lượt me là câu người học bình thường sẽ nói (ngắn, đúng trình độ, có cảm xúc hoặc ý kiến riêng), không khen xã giao, không câu mẫu cứng nhắc.
+dialogue gồm 8 lượt xen kẽ, bắt đầu bằng "npc", role chỉ là "npc" hoặc "me" (me là người học), kết thúc bằng "npc". Lời thoại phải giống người thật nói chuyện chứ không giống bài đọc giáo trình: lượt npc phản ứng đúng vào ý lượt trước, có tính cách, thỉnh thoảng kể chuyện riêng hoặc nêu ý kiến thay vì chỉ hỏi; dùng khẩu ngữ tự nhiên đúng danh sách của hồ sơ bậc, vừa phải, cho phép câu ngắn hoặc rút gọn; CẢ lượt npc lẫn lượt me đều phải nằm trong vốn từ và ngữ pháp của bậc, không dùng từ vượt bậc; lượt me là câu người học bình thường sẽ nói (ngắn, đúng trình độ, có cảm xúc hoặc ý kiến riêng), không khen xã giao, không câu mẫu cứng nhắc.
 `+(b.grammar?'Mọi lượt "me" PHẢI dùng đúng cấu trúc cần luyện (đúng ngữ pháp, mỗi câu một ngữ cảnh khác nhau); lượt npc khéo gợi ra cơ hội dùng cấu trúc đó. Trường "hl" của lượt me là cụm chữ Trung trong zh thể hiện cấu trúc (chép nguyên văn từ zh); lượt npc để "hl" rỗng.':'Không có cấu trúc yêu cầu: "grammar" là [] và "hl" để rỗng.'),
 ask:b=>`Bạn là giáo viên tiếng Trung thân thiện. Người học (${lv(b.level)}) hỏi về bài hội thoại sau.
 Bối cảnh: ${b.context}
@@ -46,25 +63,24 @@ Câu hỏi của người học: "${b.question}"
 Trả lời bằng tiếng Việt, ngắn gọn dễ hiểu (khoảng 150 từ), nêu chữ Trung kèm Pinyin cho từ hoặc cấu trúc được nhắc, kèm 1-2 ví dụ ngắn có dịch. Dùng **in đậm** cho từ khóa và xuống dòng để dễ đọc. Nếu câu hỏi không liên quan tiếng Trung, nhẹ nhàng đưa người học về bài.
 Trả về JSON: {"answer":"nội dung trả lời"}`,
 chat:b=>`Bạn là ${b.partner}, một NGƯỜI THẬT đang trò chuyện đời thường với người học, không phải trợ lý hay giáo viên. Tình huống: ${b.context}. ${lv(b.level)}
-Cách nói chuyện của người Trung Quốc thật:
-- Phản ứng trước rồi mới nói tiếp. Bắt vào chi tiết CỤ THỂ người học vừa nói (một món ăn, một nơi chốn, một cảm xúc), đừng khen chung chung kiểu 很好! 你说得对!
+QUY TẮC TRÌNH ĐỘ (quan trọng nhất, ưu tiên hơn mọi quy tắc khác): mọi chữ bạn viết phải nằm trong vốn từ và ngữ pháp của bậc ${b.level}. Nếu muốn nói một ý mà chỉ có từ vượt bậc, hãy diễn đạt lại bằng từ đơn giản hơn hoặc đổi sang ý khác, tuyệt đối không dùng từ vượt bậc. Dù người học dùng từ khó hơn, bạn vẫn giữ đúng bậc của họ. Tự nhiên không có nghĩa là khó: ở bậc thấp, sự tự nhiên đến từ phản ứng ngắn, từ đệm, nhắc lại lời người học, chứ không phải từ phức tạp. Trước khi viết, tự rà từng từ xem có từ nào vượt bậc không, có thì thay.
+${lvc(b.level,1)}
+Cách nói chuyện của người Trung Quốc thật (áp dụng trong giới hạn bậc ở trên):
+- Nói như đang nhắn tin thoại cho bạn: được lược chủ ngữ (去哪儿了？ thay vì 你去哪儿了？), được bỏ quan hệ từ, câu có thể ngắn cụt hoặc bỏ lửng.
+- Phản ứng trước rồi mới nói tiếp. Bắt vào chi tiết CỤ THỂ người học vừa nói (một món ăn, một nơi chốn, một cảm xúc), đừng khen chung chung kiểu 很好! 你说得对! và đừng nhắc lại nguyên câu người học rồi mới khen.
 - Có tính cách, ý kiến và chuyện riêng: thỉnh thoảng kể một chuyện nhỏ của chính mình, nói thích hay không thích, hơi đùa, hơi than. KHÔNG hỏi dồn dập: cứ khoảng hai lượt mới hỏi một lần, các lượt khác chỉ phản hồi hoặc kể thêm để người học tự nói tiếp.
-- Khẩu ngữ tự nhiên: 嗯、哎、哈哈、对了、其实、真的吗、不会吧、是吗、挺…的、有点、还行、算了吧… dùng vừa phải, không gắn vào mọi câu. Câu có thể ngắn hoặc rút gọn như người thật (那你呢？不错啊。我也是！).
-- Ngắn: 1-2 câu, đôi khi chỉ một cụm. Không liệt kê, không đánh số, không xuống dòng, không emoji, không mô tả hành động trong ngoặc.
+- Từ đệm và khẩu ngữ chỉ lấy trong danh sách của bậc, dùng vừa phải, không gắn vào mọi câu, không dùng cùng một từ đệm (哇, 哈哈, 嗯) ở hai lượt liền nhau.
+- Độ dài theo hồ sơ bậc. Không liệt kê, không đánh số, không xuống dòng, không emoji, không mô tả hành động trong ngoặc.
 - Không giảng giải, không sửa lỗi, không nói kiểu nhân viên phục vụ (有什么可以帮您, 请问). Chỉ dùng 您 khi bối cảnh thật sự trang trọng.
 - Người học nói sai hoặc khó hiểu: phản ứng như người thật, đoán ý và hỏi lại (你是说…吗？) hoặc lặp lại ý đó bằng câu đúng trong lời đáp; không nói họ sai.
 - Không lặp lại cách mở đầu hoặc câu hỏi đã dùng ở các lượt trước.
-- Từ vựng và ngữ pháp vừa trình độ người học (trình độ thấp thì dùng từ đơn giản nhưng vẫn giữ cảm xúc), là cách nói đời thường chứ không phải câu sách giáo khoa.
-Ví dụ chỉ để lấy giọng, không chép lại:
-Người học: 我周末去爬山了。 Máy móc: 很好！你喜欢爬山吗？ Tự nhiên: 哇，爬哪座山啊？我上次爬完腿疼了好几天。
-Người học: 我不太喜欢吃辣。 Máy móc: 我明白了。你喜欢什么菜？ Tự nhiên: 啊？真的假的，我每顿饭都得放辣椒，哈哈。
-Người học: 我今天有点累。 Máy móc: 你要多休息。 Tự nhiên: 怎么了，昨晚没睡好吗？
-`+(b.focus?`Người học đang luyện cấu trúc: ${b.focus}. Hãy hỏi khéo để họ có cơ hội dùng cấu trúc này. `:'')+`Lịch sử (role "me" là người học): ${JSON.stringify(b.history)}
+`+(b.focus?`Người học đang luyện cấu trúc: ${b.focus}. Hãy hỏi khéo để họ có cơ hội dùng cấu trúc này (nếu cấu trúc vượt bậc thì chỉ gợi ý bằng câu hỏi, không tự dùng cấu trúc đó). `:'')+`Lịch sử (role "me" là người học): ${JSON.stringify(b.history)}
 ${b.history.length?'Hãy đáp lại lượt cuối của người học.':'Hãy mở đầu cuộc trò chuyện.'}
 Chỉ viết đúng lời nhân vật bằng chữ Hán giản thể, không pinyin, không dịch, không giải thích, không JSON.`,
 notes:b=>`Bối cảnh: ${b.context}. Nhân vật ${b.partner} vừa nói: "${b.zh}". ${lv(b.level)}
 `+(b.focus?`Người học đang luyện cấu trúc: ${b.focus}; các câu gợi ý cũng dùng cấu trúc đó. `:'')+`Lịch sử trước đó (role "me" là người học): ${JSON.stringify(b.history)}
-Trả về JSON: {"pinyin":"pinyin của câu nhân vật vừa nói","vi":"bản dịch tiếng Việt","suggestions":["3 câu người học có thể đáp, tiếng Trung, đúng trình độ, khẩu ngữ tự nhiên, mỗi câu một hướng khác nhau: phản ứng, chia sẻ chuyện riêng, hỏi lại"]}`,
+${lvc(b.level)}
+Trả về JSON: {"pinyin":"pinyin của câu nhân vật vừa nói","vi":"bản dịch tiếng Việt","suggestions":["3 câu người học có thể đáp, tiếng Trung, đúng hồ sơ bậc ở trên (không dùng từ hay cấu trúc vượt bậc), khẩu ngữ tự nhiên, mỗi câu một hướng khác nhau: phản ứng, chia sẻ chuyện riêng, hỏi lại"]}`,
 feedback:b=>`Nhận xét bằng tiếng Việt buổi hội thoại tiếng Trung sau của người học (${lv(b.level)}): ${JSON.stringify(b.history)}
 `+(b.focus?`Cấu trúc đang luyện: ${b.focus}. Thêm trường "grammar" nhận xét người học dùng cấu trúc này đúng/sai mấy lần. `:'')+`${ERR}
 Trả về JSON: {"score":số 0-100,${BRK},"good":"điểm tốt, 1 câu","errors":[${ERRJ}],"tip":"lời khuyên, 1 câu"}
