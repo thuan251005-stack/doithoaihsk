@@ -109,7 +109,7 @@ body.in-rf #fab{display:none}
 .db-head button{width:25px;height:24px;flex:0 0 25px;border-radius:7px;background:#eaf0f2;font-size:14px;line-height:1}
 #db-frame-shell{position:relative;flex:1;min-height:0;background:#fff}
 #db-frame{display:block;width:100%;height:100%;border:0;background:#fff}
-.db-foot{height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:2px 6px;border-top:1px solid var(--ln);background:#fff}
+.db-foot{overflow-x:auto;height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:2px 6px;border-top:1px solid var(--ln);background:#fff}
 .db-foot button,.db-foot a{font-size:10px;font-weight:700;text-decoration:none;border:1px solid var(--ln);border-radius:7px;padding:3px 6px;white-space:nowrap}
 .db-foot a{margin-left:auto;color:#087e66}
 .db-switch{height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:0 7px;border-top:1px solid var(--ln);font-size:10px;font-weight:700;background:#f8fbfa}
@@ -162,6 +162,7 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
   <iframe id="db-frame" title="Cuộc trò chuyện Doubao đã cài sẵn lệnh đọc lại" data-src="https://www.doubao.com/chat/38459550635128578" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-read; clipboard-write; microphone"></iframe>
  </div>
  <div class="db-foot"><button type="button" onclick="dbCopyAndFocus(dbCurrentText())">Copy câu hiện tại</button><button type="button" onclick="dbAsk()">⚡ Hỏi Doubao</button><a href="https://www.doubao.com/chat/38459550635128578" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
+ <label class="db-switch"><input id="db-auto" type="checkbox" onchange="dbAutoToggle(this.checked)"><span>Tự gửi câu mới cho Doubao</span></label>
  <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
 </div>
 
@@ -996,6 +997,19 @@ async function dbAsk(textArg){
     body.textContent=r;title.textContent='Doubao trả lời';
   }catch(e){title.textContent='Lỗi';body.textContent=String(e.message||e)}
   finally{dbBusy=false}
+}
+
+let dbAutoTimer=null,dbLastSent='';
+function dbAutoToggle(on){
+  clearInterval(dbAutoTimer);dbAutoTimer=null;
+  if(!on)return;
+  try{dbEnsureFrame()}catch{}
+  dbLastSent=String(dbCurrentText()||'').trim(); // chỉ gửi các câu MỚI từ giờ trở đi
+  dbAutoTimer=setInterval(()=>{
+    const t=String(dbCurrentText()||'').trim();
+    if(t&&t!==dbLastSent&&!dbBusy){dbLastSent=t;dbAsk(t)}
+  },1000);
+  toast('Đã bật tự gửi: từ câu mới tiếp theo sẽ tự gửi cho Doubao');
 }
 </script>
 </body></html>
