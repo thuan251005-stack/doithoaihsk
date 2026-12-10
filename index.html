@@ -122,6 +122,12 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
 #site-voice-row{display:flex;align-items:center;gap:10px;background:#f1faf6;border:1px solid #d9f0e5;border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:14px;font-weight:700}
 #site-voice-row input{width:19px;height:19px;accent-color:var(--g)}
 
+
+#db-reply{position:fixed;left:8px;right:8px;bottom:calc(172px + env(safe-area-inset-bottom));z-index:25;display:none;background:#fff;border:1px solid #dbe5e9;border-radius:14px;box-shadow:0 5px 20px #132b3830;padding:10px 12px;max-height:40dvh;overflow:auto;font-size:14px;line-height:1.5}
+#db-reply.show{display:block}
+#db-reply .rh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12px;color:#087e66;margin-bottom:6px}
+#db-reply .rh button{margin-left:auto;font-size:14px}
+#db-reply .rb{white-space:pre-wrap}
 </style></head><body>
 <div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v15</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
 <div class="chips" id="lvchips"></div>
@@ -145,6 +151,7 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
 </div>
 <button id="fab" onclick="snOpen()" aria-label="Sổ ghi chú của tôi" title="Sổ ghi chú của tôi">📒</button>
 
+<div id="db-reply"><div class="rh"><span id="db-reply-t">Doubao trả lời</span><button type="button" onclick="document.getElementById('db-reply').classList.remove('show')" aria-label="Đóng">✕</button></div><div class="rb" id="db-reply-b"></div></div>
 <div id="db-dock" class="minimized" aria-label="Cửa sổ Doubao được nhúng thử nghiệm">
  <div class="db-head">
   <span class="db-name">豆包 · Doubao</span><span class="db-status" id="db-status">Đang chờ mở</span>
@@ -154,7 +161,7 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
  <div id="db-frame-shell">
   <iframe id="db-frame" title="Cuộc trò chuyện Doubao đã cài sẵn lệnh đọc lại" data-src="https://www.doubao.com/chat/38459550635128578" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-read; clipboard-write; microphone"></iframe>
  </div>
- <div class="db-foot"><button type="button" onclick="dbCopyAndFocus(dbCurrentText())">Copy câu hiện tại</button><a href="https://www.doubao.com/chat/38459550635128578" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
+ <div class="db-foot"><button type="button" onclick="dbCopyAndFocus(dbCurrentText())">Copy câu hiện tại</button><button type="button" onclick="dbAsk()">⚡ Hỏi Doubao</button><a href="https://www.doubao.com/chat/38459550635128578" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
  <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
 </div>
 
@@ -926,4 +933,69 @@ $('#sn').addEventListener('click',e=>{if(e.target.id==='sn')return snClose();con
   const no=()=>toast('Không copy được trên trình duyệt này');navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('Đã copy toàn bộ sổ'),no):no()}});
 $('#sn').addEventListener('input',e=>{const t=e.target;if(t.dataset.f){(sn.draft[sn.tab]=sn.draft[sn.tab]||{})[t.dataset.f]=t.value}else if(t.id==='sn-q'){sn.q=t.value;snList()}});
 home();syncSiteVoiceUI();dbDockSync();
-</script></body></html>
+</script><script>
+// Dán đoạn này vào <script> của web bạn (hoặc lưu thành file rồi <script src>).
+// Dùng:
+//   const bridge = new DoubaoBridge(document.getElementById('db-frame'));
+//   if (await bridge.ping()) {
+//     const reply = await bridge.ask('请把这句话读一遍：我想去北京。', t => console.log('đang gõ…', t));
+//     console.log(reply);
+//   }
+class DoubaoBridge {
+  constructor(iframe, origin = 'https://www.doubao.com') {
+    this.iframe = iframe;
+    this.origin = origin;
+    this.pending = new Map();
+    this.seq = 0;
+    window.addEventListener('message', (e) => {
+      if (e.origin !== this.origin || e.source !== this.iframe.contentWindow) return;
+      const d = e.data;
+      if (!d || !d.id || !this.pending.has(d.id)) return;
+      const p = this.pending.get(d.id);
+      if (d.type === 'HSK_PARTIAL') p.onPartial && p.onPartial(d.text);
+      else if (d.type === 'HSK_REPLY' || d.type === 'HSK_PONG') { this.pending.delete(d.id); p.resolve(d); }
+      else if (d.type === 'HSK_ERROR') { this.pending.delete(d.id); p.reject(new Error(d.error)); }
+    });
+  }
+  _send(type, extra = {}, { onPartial, timeout } = {}) {
+    return new Promise((resolve, reject) => {
+      const id = 'm' + Date.now() + '_' + (++this.seq);
+      this.pending.set(id, { resolve, reject, onPartial });
+      this.iframe.contentWindow.postMessage({ type, id, ...extra }, this.origin);
+      setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error('Không có phản hồi từ userscript (đã cài/bật chưa?)'));
+      }, timeout);
+    });
+  }
+  // true nếu userscript đã chạy trong iframe và thấy ô nhập
+  async ping(timeout = 3000) {
+    try { const r = await this._send('HSK_PING', {}, { timeout }); return !!r.hasInput; }
+    catch { return false; }
+  }
+  // Gửi text vào Doubao, trả về Promise<string> là câu trả lời cuối cùng
+  async ask(text, onPartial, timeout = 100000) {
+    const r = await this._send('HSK_ASK', { text }, { onPartial, timeout });
+    return r.text;
+  }
+}
+
+let dbBridge=null,dbBusy=false;
+function dbGetBridge(){const f=document.getElementById('db-frame');if(!f)return null;if(!dbBridge)dbBridge=new DoubaoBridge(f);return dbBridge}
+async function dbAsk(textArg){
+  if(dbBusy)return toast('Doubao đang trả lời, chờ chút nhé');
+  const text=String(textArg||dbCurrentText()||'').trim();
+  if(!text)return toast('Chưa có câu tiếng Trung hiện tại');
+  try{dbEnsureFrame()}catch{}
+  const b=dbGetBridge();
+  const panel=document.getElementById('db-reply'),body=document.getElementById('db-reply-b'),title=document.getElementById('db-reply-t');
+  panel.classList.add('show');title.textContent='Đang kết nối Doubao…';body.textContent='';
+  if(!await b.ping(4000)){title.textContent='Chưa kết nối được';body.textContent='Không thấy userscript hoặc ô nhập Doubao. Kiểm tra: đã đăng nhập Doubao trong khung chưa, huy hiệu "Bridge đã sẵn sàng" có hiện không.';return}
+  dbBusy=true;title.textContent='Đã gửi, đang chờ Doubao…';
+  try{
+    const r=await b.ask(text,p=>{body.textContent=p});
+    body.textContent=r;title.textContent='Doubao trả lời';
+  }catch(e){title.textContent='Lỗi';body.textContent=String(e.message||e)}
+  finally{dbBusy=false}
+}
+</script>
+</body></html>
