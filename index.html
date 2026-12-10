@@ -940,6 +940,7 @@ home();syncSiteVoiceUI();dbDockSync();
 //   const bridge = new DoubaoBridge(document.getElementById('db-frame'));
 //   if (await bridge.ping()) {
 //     const reply = await bridge.ask('请把这句话读一遍：我想去北京。', t => console.log('đang gõ…', t));
+//     await bridge.ask('你好', null, 100000, false); // wait=false: gửi xong là trả về ngay
 //     console.log(reply);
 //   }
 class DoubaoBridge {
@@ -974,42 +975,60 @@ class DoubaoBridge {
     catch { return false; }
   }
   // Gửi text vào Doubao, trả về Promise<string> là câu trả lời cuối cùng
-  async ask(text, onPartial, timeout = 100000) {
-    const r = await this._send('HSK_ASK', { text }, { onPartial, timeout });
+  // wait=false: userscript trả HSK_REPLY ngay khi đã bấm gửi (không chờ Doubao đọc/trả lời xong)
+  async ask(text, onPartial, timeout = 100000, wait = true) {
+    const r = await this._send('HSK_ASK', { text, wait }, { onPartial, timeout });
     return r.text;
   }
 }
 
 let dbBridge=null,dbBusy=false;
 function dbGetBridge(){const f=document.getElementById('db-frame');if(!f)return null;if(!dbBridge)dbBridge=new DoubaoBridge(f);return dbBridge}
-async function dbAsk(textArg){
-  if(dbBusy)return toast('Doubao đang trả lời, chờ chút nhé');
+function dbSetStatus(t){const e=document.getElementById('db-status');if(e)e.textContent=t}
+// Ping có thử lại: iframe vừa nạp xong có thể chưa kịp có userscript/ô nhập
+async function dbPing(b,tries=1,ms=4000){for(let i=0;i<tries;i++){if(await b.ping(ms))return true}return false}
+// opts.wait=true  (nút "⚡ Hỏi Doubao"): chờ và hiện câu trả lời của Doubao trong bảng nổi
+// opts.wait=false (tự gửi): chỉ gửi rồi thôi, Doubao tự đọc bằng giọng của nó; lỗi hiện bằng toast
+async function dbAsk(textArg,opts){
+  const wait=!(opts&&opts.wait===false);
+  if(dbBusy)return wait?toast('Doubao đang xử lý, chờ chút nhé'):undefined;
   const text=String(textArg||dbCurrentText()||'').trim();
   if(!text)return toast('Chưa có câu tiếng Trung hiện tại');
   try{dbEnsureFrame()}catch{}
   const b=dbGetBridge();
   const panel=document.getElementById('db-reply'),body=document.getElementById('db-reply-b'),title=document.getElementById('db-reply-t');
-  panel.classList.add('show');title.textContent='Đang kết nối Doubao…';body.textContent='';
-  if(!await b.ping(4000)){title.textContent='Chưa kết nối được';body.textContent='Không thấy userscript hoặc ô nhập Doubao. Kiểm tra: đã đăng nhập Doubao trong khung chưa, huy hiệu "Bridge đã sẵn sàng" có hiện không.';return}
-  dbBusy=true;title.textContent='Đã gửi, đang chờ Doubao…';
+  if(wait){panel.classList.add('show');title.textContent='Đang kết nối Doubao…';body.textContent=''}
+  else dbSetStatus('Đang kết nối…');
+  dbBusy=true;
   try{
-    const r=await b.ask(text,p=>{body.textContent=p});
-    body.textContent=r;title.textContent='Doubao trả lời';
-  }catch(e){title.textContent='Lỗi';body.textContent=String(e.message||e)}
+    if(!await dbPing(b,wait?1:3)){
+      const m='Không thấy userscript hoặc ô nhập Doubao. Kiểm tra: đã đăng nhập Doubao trong khung chưa, huy hiệu "Bridge đã sẵn sàng" có hiện không.';
+      if(wait){title.textContent='Chưa kết nối được';body.textContent=m}else{dbSetStatus('Chưa kết nối');toast(m)}
+      return;
+    }
+    if(wait)title.textContent='Đã gửi, đang chờ Doubao…';else dbSetStatus('Đang gửi…');
+    const r=await b.ask(text,wait?(p=>{body.textContent=p}):undefined,100000,wait);
+    if(wait){body.textContent=r;title.textContent='Doubao trả lời'}else dbSetStatus('Đã gửi ✓');
+  }catch(e){
+    const m=String((e&&e.message)||e);
+    if(wait){title.textContent='Lỗi';body.textContent=m}else{dbSetStatus('Lỗi gửi');toast(m)}
+  }
   finally{dbBusy=false}
 }
 
 let dbAutoTimer=null,dbLastSent='';
 function dbAutoToggle(on){
   clearInterval(dbAutoTimer);dbAutoTimer=null;
-  if(!on)return;
+  const cb=document.getElementById('db-auto');if(cb)cb.checked=!!on;
+  if(!on){dbSetStatus('Tự gửi: tắt');return}
   try{dbEnsureFrame()}catch{}
   dbLastSent=String(dbCurrentText()||'').trim(); // chỉ gửi các câu MỚI từ giờ trở đi
   dbAutoTimer=setInterval(()=>{
     const t=String(dbCurrentText()||'').trim();
-    if(t&&t!==dbLastSent&&!dbBusy){dbLastSent=t;dbAsk(t)}
+    if(t&&t!==dbLastSent&&!dbBusy){dbLastSent=t;dbAsk(t,{wait:false})}
   },1000);
-  toast('Đã bật tự gửi: từ câu mới tiếp theo sẽ tự gửi cho Doubao');
+  dbSetStatus('Tự gửi: bật');
+  toast('Đã bật tự gửi: từ câu mới tiếp theo sẽ tự gửi cho Doubao. Nút Auto trong khung Doubao dùng để dừng khẩn cấp.');
 }
 </script>
 </body></html>
