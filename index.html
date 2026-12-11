@@ -169,6 +169,22 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
 <div id="sn"><div class="as-card"><div class="as-head"><b>📒 Sổ ghi chú của tôi</b><div><button id="sn-copy" aria-label="Copy toàn bộ sổ" title="Copy toàn bộ sổ">📋</button><button onclick="snClose()" aria-label="Đóng">✕</button></div></div><div id="sn-tabs"></div><div id="sn-body"><div id="sn-form"></div><input class="ti" id="sn-q" placeholder="🔍 Tìm trong mục này…"><div id="sn-list"></div></div></div></div>
 <div id="toast"></div>
 <script>
+/* ===== Sửa âm thanh Doubao bị câm trên iOS Safari =====
+ * Trang chính ghi âm (getUserMedia) và tự đọc (speechSynthesis/Audio) trong CÙNG tab với iframe Doubao,
+ * nên iOS có thể kẹt ở chế độ "ghi âm" (âm thanh nhỏ/câm). Đặt lại phiên âm thanh về "playback" sau khi ghi âm xong. */
+function audioBack(){try{const a=navigator.audioSession;if(a&&a.type!=='playback')a.type='playback'}catch{}}
+(function(){
+  try{
+    const md=navigator.mediaDevices;
+    if(md&&md.getUserMedia){const gum=md.getUserMedia.bind(md);
+      md.getUserMedia=function(c){try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch{}return gum(c)}}
+    if(window.MediaStreamTrack){const st=MediaStreamTrack.prototype.stop;
+      MediaStreamTrack.prototype.stop=function(){const r=st.apply(this,arguments);if(this.kind==='audio')setTimeout(audioBack,200);return r}}
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)audioBack()});
+  }catch{}
+})();
+</script>
+<script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const st={lv:0,mode:'learn',swap:LS.get('swap',false),lang:LS.get('lang','vi'),mine:LS.get('mine',[]),cache:LS.get('cache',{}),voice:LS.get('voice',{name:'',rate:1}),nb:LS.get('nb',[])};
@@ -179,7 +195,7 @@ function siteVoiceEnabled(){return st.voice.enabled!==false}
 function syncSiteVoiceUI(){const on=siteVoiceEnabled(),a=$('#db-site-voice'),b=$('#site-voice');if(a)a.checked=on;if(b)b.checked=on;const tag=$('#db-voice-state');if(tag)tag.textContent=on?'Bật':'Tắt'}
 function setSiteVoiceEnabled(on){st.voice.enabled=!!on;LS.set('voice',st.voice);if(!on){try{speechSynthesis.cancel()}catch{aStop()}}syncSiteVoiceUI();toast(on?'Đã bật giọng đọc chính của website':'Đã tắt giọng đọc chính của website')}
 function dbEnsureFrame(){const f=$('#db-frame');if(!f||f.dataset.loaded)return;f.src=f.dataset.src;f.dataset.loaded='1';const stt=$('#db-status');if(stt)stt.textContent='Thử nhúng';}
-function dbTogglePanel(expand){const d=$('#db-dock');if(!d)return;dbEnsureFrame();d.classList.toggle('expanded',!!expand);syncSiteVoiceUI()}
+function dbTogglePanel(expand){const d=$('#db-dock');if(!d)return;audioBack();dbEnsureFrame();d.classList.toggle('expanded',!!expand);syncSiteVoiceUI()}
 function dbDockSync(){const show=$('#play').classList.contains('show')||$('#rf').classList.contains('show');$('#db-dock').classList.toggle('visible',show);document.body.classList.toggle('db-dock-visible',show);if(show)dbEnsureFrame()}
 function dbCurrentText(){if(pl){if(pl.mode==='learn'){const m=pl.sc?.dialogue?.[pl.i];if(m?.zh)return m.zh}const h=[...(pl.hist||[])].reverse().find(x=>x.role==='npc'&&x.zh);if(h)return h.zh}
  if(R?.cur?.zh)return R.cur.zh;return ''}
