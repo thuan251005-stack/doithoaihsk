@@ -151,7 +151,7 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
 </div>
 <button id="fab" onclick="snOpen()" aria-label="Sổ ghi chú của tôi" title="Sổ ghi chú của tôi">📒</button>
 
-<div id="db-reply"><div class="rh"><span id="db-reply-t">Doubao trả lời</span><button type="button" onclick="document.getElementById('db-reply').classList.remove('show')" aria-label="Đóng">✕</button></div><div class="rb" id="db-reply-b"></div></div>
+<div id="db-reply"><div class="rh"><span id="db-reply-t">Doubao trả lời</span><button type="button" onclick="dbCopyReply()">Copy</button><button type="button" onclick="document.getElementById('db-reply').classList.remove('show')" aria-label="Đóng">✕</button></div><div class="rb" id="db-reply-b"></div></div>
 <div id="db-dock" class="minimized" aria-label="Cửa sổ Doubao được nhúng thử nghiệm">
  <div class="db-head">
   <span class="db-name">豆包 · Doubao</span><span class="db-status" id="db-status">Đang chờ mở</span>
@@ -1011,5 +1011,16 @@ function dbAutoToggle(on){
   },1000);
   toast('Đã bật tự gửi: từ câu mới tiếp theo sẽ tự gửi cho Doubao');
 }
+
+function dbCopyReply(){
+  const t=document.getElementById('db-reply-b').textContent;
+  try{navigator.clipboard.writeText(t).then(()=>toast('Đã copy'))}catch(e){toast('Không copy được')}
+}
+window.addEventListener('message',e=>{
+  if(e.origin!=='https://www.doubao.com'||!e.data||e.data.type!=='HSK_SNIFF')return;
+  document.getElementById('db-reply').classList.add('show');
+  document.getElementById('db-reply-t').textContent='Request Doubao bắt được';
+  document.getElementById('db-reply-b').textContent=String(e.data.text||'');
+});
 </script>
 </body></html>
