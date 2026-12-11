@@ -970,7 +970,7 @@ class DoubaoBridge {
   }
   // true nếu userscript đã chạy trong iframe và thấy ô nhập
   async ping(timeout = 3000) {
-    try { const r = await this._send('HSK_PING', {}, { timeout }); return !!r.hasInput; }
+    try { const r = await this._send('HSK_PING', {}, { timeout }); this.lastPong = r; return !!(r.hasInput || r.ready); }
     catch { return false; }
   }
   // Gửi text vào Doubao, trả về Promise<string> là câu trả lời cuối cùng
@@ -990,7 +990,7 @@ async function dbAsk(textArg){
   const b=dbGetBridge();
   const panel=document.getElementById('db-reply'),body=document.getElementById('db-reply-b'),title=document.getElementById('db-reply-t');
   panel.classList.add('show');title.textContent='Đang kết nối Doubao…';body.textContent='';
-  if(!await b.ping(4000)){title.textContent='Chưa kết nối được';body.textContent='Không thấy userscript hoặc ô nhập Doubao. Kiểm tra: đã đăng nhập Doubao trong khung chưa, huy hiệu "Bridge đã sẵn sàng" có hiện không.';return}
+  if(!await b.ping(4000)){title.textContent='Chưa kết nối được';body.textContent=(b.lastPong&&b.lastPong.direct)?'Script đã chạy nhưng chưa có mẫu request. Hãy tự gửi MỘT tin bất kỳ trong khung Doubao (chạm vào ô chat, gõ, gửi), rồi bấm lại. Chỉ cần làm một lần.':'Không thấy userscript Doubao Direct trong khung. Kiểm tra đã cài doubao-direct.user.js và đã đăng nhập Doubao chưa.';return}
   dbBusy=true;title.textContent='Đã gửi, đang chờ Doubao…';
   try{
     const r=await b.ask(text,p=>{body.textContent=p});
