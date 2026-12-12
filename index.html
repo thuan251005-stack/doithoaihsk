@@ -161,29 +161,13 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
  <div id="db-frame-shell">
   <iframe id="db-frame" title="Cuộc trò chuyện Doubao đã cài sẵn lệnh đọc lại" data-src="https://www.doubao.com/chat/38459550635128578" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-read; clipboard-write; microphone"></iframe>
  </div>
- <div class="db-foot"><button type="button" onclick="dbCopyAndFocus(dbCurrentText())">Copy câu hiện tại</button><button type="button" onclick="dbAsk()">⚡ Hỏi Doubao</button><a href="https://www.doubao.com/chat/38459550635128578" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
+ <div class="db-foot"><button type="button" onclick="dbCopyAndFocus(dbCurrentText())">Copy câu hiện tại</button><button type="button" onclick="dbAsk()">⚡ Hỏi Doubao</button><button type="button" onclick="dbSpeak()">🔊 Doubao đọc</button><a href="https://www.doubao.com/chat/38459550635128578" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
  <label class="db-switch"><input id="db-auto" type="checkbox" onchange="dbAutoToggle(this.checked)"><span>Tự gửi câu mới cho Doubao</span></label>
  <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
 </div>
 
 <div id="sn"><div class="as-card"><div class="as-head"><b>📒 Sổ ghi chú của tôi</b><div><button id="sn-copy" aria-label="Copy toàn bộ sổ" title="Copy toàn bộ sổ">📋</button><button onclick="snClose()" aria-label="Đóng">✕</button></div></div><div id="sn-tabs"></div><div id="sn-body"><div id="sn-form"></div><input class="ti" id="sn-q" placeholder="🔍 Tìm trong mục này…"><div id="sn-list"></div></div></div></div>
 <div id="toast"></div>
-<script>
-/* ===== Sửa âm thanh Doubao bị câm trên iOS Safari =====
- * Trang chính ghi âm (getUserMedia) và tự đọc (speechSynthesis/Audio) trong CÙNG tab với iframe Doubao,
- * nên iOS có thể kẹt ở chế độ "ghi âm" (âm thanh nhỏ/câm). Đặt lại phiên âm thanh về "playback" sau khi ghi âm xong. */
-function audioBack(){try{const a=navigator.audioSession;if(a&&a.type!=='playback')a.type='playback'}catch{}}
-(function(){
-  try{
-    const md=navigator.mediaDevices;
-    if(md&&md.getUserMedia){const gum=md.getUserMedia.bind(md);
-      md.getUserMedia=function(c){try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch{}return gum(c)}}
-    if(window.MediaStreamTrack){const st=MediaStreamTrack.prototype.stop;
-      MediaStreamTrack.prototype.stop=function(){const r=st.apply(this,arguments);if(this.kind==='audio')setTimeout(audioBack,200);return r}}
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)audioBack()});
-  }catch{}
-})();
-</script>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -195,7 +179,7 @@ function siteVoiceEnabled(){return st.voice.enabled!==false}
 function syncSiteVoiceUI(){const on=siteVoiceEnabled(),a=$('#db-site-voice'),b=$('#site-voice');if(a)a.checked=on;if(b)b.checked=on;const tag=$('#db-voice-state');if(tag)tag.textContent=on?'Bật':'Tắt'}
 function setSiteVoiceEnabled(on){st.voice.enabled=!!on;LS.set('voice',st.voice);if(!on){try{speechSynthesis.cancel()}catch{aStop()}}syncSiteVoiceUI();toast(on?'Đã bật giọng đọc chính của website':'Đã tắt giọng đọc chính của website')}
 function dbEnsureFrame(){const f=$('#db-frame');if(!f||f.dataset.loaded)return;f.src=f.dataset.src;f.dataset.loaded='1';const stt=$('#db-status');if(stt)stt.textContent='Thử nhúng';}
-function dbTogglePanel(expand){const d=$('#db-dock');if(!d)return;audioBack();dbEnsureFrame();d.classList.toggle('expanded',!!expand);syncSiteVoiceUI()}
+function dbTogglePanel(expand){const d=$('#db-dock');if(!d)return;dbEnsureFrame();d.classList.toggle('expanded',!!expand);syncSiteVoiceUI()}
 function dbDockSync(){const show=$('#play').classList.contains('show')||$('#rf').classList.contains('show');$('#db-dock').classList.toggle('visible',show);document.body.classList.toggle('db-dock-visible',show);if(show)dbEnsureFrame()}
 function dbCurrentText(){if(pl){if(pl.mode==='learn'){const m=pl.sc?.dialogue?.[pl.i];if(m?.zh)return m.zh}const h=[...(pl.hist||[])].reverse().find(x=>x.role==='npc'&&x.zh);if(h)return h.zh}
  if(R?.cur?.zh)return R.cur.zh;return ''}
@@ -970,8 +954,8 @@ class DoubaoBridge {
       if (!d || !d.id || !this.pending.has(d.id)) return;
       const p = this.pending.get(d.id);
       if (d.type === 'HSK_PARTIAL') p.onPartial && p.onPartial(d.text);
-      else if (d.type === 'HSK_REPLY' || d.type === 'HSK_PONG') { this.pending.delete(d.id); p.resolve(d); }
-      else if (d.type === 'HSK_ERROR') { this.pending.delete(d.id); p.reject(new Error(d.error)); }
+      else if (d.type === 'HSK_REPLY' || d.type === 'HSK_PONG' || d.type === 'HSK_SPEAK_DONE') { this.pending.delete(d.id); p.resolve(d); }
+      else if (d.type === 'HSK_ERROR' || d.type === 'HSK_SPEAK_ERROR') { this.pending.delete(d.id); p.reject(new Error(d.error)); }
     });
   }
   _send(type, extra = {}, { onPartial, timeout } = {}) {
@@ -992,7 +976,12 @@ class DoubaoBridge {
   // Gửi text vào Doubao, trả về Promise<string> là câu trả lời cuối cùng
   async ask(text, onPartial, timeout = 100000) {
     const r = await this._send('HSK_ASK', { text }, { onPartial, timeout });
+    if (r.meta) this.lastMeta = r.meta;
     return r.text;
+  }
+  // Đọc một tin nhắn của Doubao bằng giọng Doubao. Trả về { audio: ArrayBuffer (Ogg/Opus), text }
+  async speak(meta, rate, timeout = 60000) {
+    return await this._send('HSK_SPEAK', { meta: meta || this.lastMeta, rate }, { timeout });
   }
 }
 
@@ -1037,6 +1026,27 @@ window.addEventListener('message',e=>{
   document.getElementById('db-reply').classList.add('show');
   document.getElementById('db-reply-t').textContent='Request Doubao bắt được';
   document.getElementById('db-reply-b').textContent=String(e.data.text||'');
+  try{e.source.postMessage({type:'HSK_SNIFF_ACK'},e.origin)}catch(x){}
 });
+
+const DB_SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
+let dbAudio=null;
+async function dbSpeak(){
+  const b=dbGetBridge();
+  const panel=document.getElementById('db-reply'),body=document.getElementById('db-reply-b'),title=document.getElementById('db-reply-t');
+  if(!b||!b.lastMeta){toast('Chưa có câu trả lời nào của Doubao để đọc (bấm ⚡ Hỏi Doubao trước)');return}
+  // mở khoá âm thanh ngay trong cú chạm này (iOS chỉ cho phát sau thao tác chạm thật)
+  if(!dbAudio)dbAudio=new Audio();
+  dbAudio.src=DB_SILENT;try{dbAudio.play().catch(()=>{})}catch(e){}
+  panel.classList.add('show');title.textContent='Giọng Doubao';body.textContent='Đang lấy giọng đọc…';
+  try{
+    const r=await b.speak(b.lastMeta);
+    const can=dbAudio.canPlayType('audio/ogg; codecs=opus');
+    body.textContent='Đã nhận âm thanh ('+Math.round(r.audio.byteLength/1024)+' KB'+(r.text?', câu: '+r.text.slice(0,60):'')+'). '+(can?'Đang phát…':'Safari này chưa tự phát được Ogg Opus, mình sẽ thử phát; nếu không có tiếng cần thêm bộ giải mã.');
+    dbAudio.src=URL.createObjectURL(new Blob([r.audio],{type:'audio/ogg; codecs=opus'}));
+    await dbAudio.play();
+    body.textContent+=' ✓ phát được.';
+  }catch(e){title.textContent='Lỗi giọng đọc';body.textContent=String(e.message||e)}
+}
 </script>
 </body></html>
