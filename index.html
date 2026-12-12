@@ -98,36 +98,6 @@ body.in-rf #fab{display:none}
 #sn-tabs{display:flex;gap:8px;overflow-x:auto;flex:0 0 auto;padding-bottom:8px;scrollbar-width:none}#sn-tabs .chip{font-size:14px;padding:6px 12px}
 #sn-body{flex:1;overflow-y:auto}#sn-form{display:flex;flex-direction:column;gap:8px}#sn-form textarea{height:80px;flex:0 0 auto}#sn-form input{flex:0 0 auto}
 #sn-q{margin:14px 0 4px}
-
-/* ---------- Doubao real iframe dock (experimental) ---------- */
-#db-dock{position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:24;display:none;width:174px;height:154px;font-family:inherit;background:#fff;border:1px solid #dbe5e9;border-radius:15px;overflow:hidden;box-shadow:0 5px 20px #132b3830}
-#db-dock.visible{display:flex;flex-direction:column}
-#db-dock.expanded{width:min(96vw,460px);height:min(68dvh,680px)}
-.db-head{height:30px;flex:0 0 30px;display:flex;align-items:center;gap:5px;padding:0 6px 0 9px;background:#f7fafb;border-bottom:1px solid var(--ln);font-size:12px;font-weight:800}
-.db-head .db-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.db-head .db-status{font-size:9px;font-weight:600;color:#0a9b66;white-space:nowrap}
-.db-head button{width:25px;height:24px;flex:0 0 25px;border-radius:7px;background:#eaf0f2;font-size:14px;line-height:1}
-#db-frame-shell{position:relative;flex:1;min-height:0;background:#fff}
-#db-frame{display:block;width:100%;height:100%;border:0;background:#fff}
-.db-foot{overflow-x:auto;height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:2px 6px;border-top:1px solid var(--ln);background:#fff}
-.db-foot button,.db-foot a{font-size:10px;font-weight:700;text-decoration:none;border:1px solid var(--ln);border-radius:7px;padding:3px 6px;white-space:nowrap}
-.db-foot a{margin-left:auto;color:#087e66}
-.db-switch{height:27px;flex:0 0 27px;display:flex;align-items:center;gap:6px;padding:0 7px;border-top:1px solid var(--ln);font-size:10px;font-weight:700;background:#f8fbfa}
-.db-switch input{width:15px;height:15px;margin:0;accent-color:var(--g)}
-.db-tag{margin-left:auto;font-size:9px;color:#087e66;background:#e8f8f1;border-radius:6px;padding:2px 5px}
-body.db-dock-visible #foot{padding-left:184px;min-height:118px}
-body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
-@media(max-width:390px){#db-dock{width:160px;height:146px}body.db-dock-visible #foot{padding-left:168px}}
-
-#site-voice-row{display:flex;align-items:center;gap:10px;background:#f1faf6;border:1px solid #d9f0e5;border-radius:12px;padding:10px 12px;margin:8px 0 12px;font-size:14px;font-weight:700}
-#site-voice-row input{width:19px;height:19px;accent-color:var(--g)}
-
-
-#db-reply{position:fixed;left:8px;right:8px;bottom:calc(172px + env(safe-area-inset-bottom));z-index:25;display:none;background:#fff;border:1px solid #dbe5e9;border-radius:14px;box-shadow:0 5px 20px #132b3830;padding:10px 12px;max-height:40dvh;overflow:auto;font-size:14px;line-height:1.5}
-#db-reply.show{display:block}
-#db-reply .rh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12px;color:#087e66;margin-bottom:6px}
-#db-reply .rh button{margin-left:auto;font-size:14px}
-#db-reply .rb{white-space:pre-wrap}
 </style></head><body>
 <div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v15</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
 <div class="chips" id="lvchips"></div>
@@ -150,22 +120,6 @@ body.db-dock-visible #rf-b{padding-bottom:calc(180px + env(safe-area-inset-botto
  <div id="rf-b"></div>
 </div>
 <button id="fab" onclick="snOpen()" aria-label="Sổ ghi chú của tôi" title="Sổ ghi chú của tôi">📒</button>
-
-<div id="db-reply"><div class="rh"><span id="db-reply-t">Doubao trả lời</span><button type="button" onclick="dbCopyReply()">Copy</button><button type="button" onclick="document.getElementById('db-reply').classList.remove('show')" aria-label="Đóng">✕</button></div><div class="rb" id="db-reply-b"></div></div>
-<div id="db-dock" class="minimized" aria-label="Cửa sổ Doubao được nhúng thử nghiệm">
- <div class="db-head">
-  <span class="db-name">豆包 · Doubao</span><span class="db-status" id="db-status">Đang chờ mở</span>
-  <button type="button" onclick="dbTogglePanel(true)" aria-label="Phóng to cửa sổ Doubao" title="Phóng to">⤢</button>
-  <button type="button" onclick="dbTogglePanel(false)" aria-label="Thu nhỏ cửa sổ Doubao" title="Thu nhỏ">−</button>
- </div>
- <div id="db-frame-shell">
-  <iframe id="db-frame" title="Cuộc trò chuyện Doubao đã cài sẵn lệnh đọc lại" data-src="https://www.doubao.com/chat/38459550635128578" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; clipboard-read; clipboard-write; microphone"></iframe>
- </div>
- <div class="db-foot"><button type="button" onclick="dbCopyAndFocus(dbCurrentText())">Copy câu hiện tại</button><button type="button" onclick="dbAsk()">⚡ Hỏi Doubao</button><button type="button" onclick="dbSpeak()">🔊 Doubao đọc</button><a href="https://www.doubao.com/chat/38459550635128578" target="_blank" rel="noopener noreferrer">Mở riêng ↗</a></div>
- <label class="db-switch"><input id="db-auto" type="checkbox" onchange="dbAutoToggle(this.checked)"><span>Tự gửi câu mới cho Doubao</span></label>
- <label class="db-switch"><input id="db-site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)"><span>Giọng đọc website</span><span class="db-tag" id="db-voice-state">Bật</span></label>
-</div>
-
 <div id="sn"><div class="as-card"><div class="as-head"><b>📒 Sổ ghi chú của tôi</b><div><button id="sn-copy" aria-label="Copy toàn bộ sổ" title="Copy toàn bộ sổ">📋</button><button onclick="snClose()" aria-label="Đóng">✕</button></div></div><div id="sn-tabs"></div><div id="sn-body"><div id="sn-form"></div><input class="ti" id="sn-q" placeholder="🔍 Tìm trong mục này…"><div id="sn-list"></div></div></div></div>
 <div id="toast"></div>
 <script>
@@ -174,18 +128,6 @@ const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{re
 const st={lv:0,mode:'learn',swap:LS.get('swap',false),lang:LS.get('lang','vi'),mine:LS.get('mine',[]),cache:LS.get('cache',{}),voice:LS.get('voice',{name:'',rate:1}),nb:LS.get('nb',[])};
 let pl=null,rec=null,busy=false,tt,sid=0,chatCtl=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',3200)}
-
-function siteVoiceEnabled(){return st.voice.enabled!==false}
-function syncSiteVoiceUI(){const on=siteVoiceEnabled(),a=$('#db-site-voice'),b=$('#site-voice');if(a)a.checked=on;if(b)b.checked=on;const tag=$('#db-voice-state');if(tag)tag.textContent=on?'Bật':'Tắt'}
-function setSiteVoiceEnabled(on){st.voice.enabled=!!on;LS.set('voice',st.voice);if(!on){try{speechSynthesis.cancel()}catch{aStop()}}syncSiteVoiceUI();toast(on?'Đã bật giọng đọc chính của website':'Đã tắt giọng đọc chính của website')}
-function dbEnsureFrame(){const f=$('#db-frame');if(!f||f.dataset.loaded)return;f.src=f.dataset.src;f.dataset.loaded='1';const stt=$('#db-status');if(stt)stt.textContent='Thử nhúng';}
-function dbTogglePanel(expand){const d=$('#db-dock');if(!d)return;dbEnsureFrame();d.classList.toggle('expanded',!!expand);syncSiteVoiceUI()}
-function dbDockSync(){const show=$('#play').classList.contains('show')||$('#rf').classList.contains('show');$('#db-dock').classList.toggle('visible',show);document.body.classList.toggle('db-dock-visible',show);if(show)dbEnsureFrame()}
-function dbCurrentText(){if(pl){if(pl.mode==='learn'){const m=pl.sc?.dialogue?.[pl.i];if(m?.zh)return m.zh}const h=[...(pl.hist||[])].reverse().find(x=>x.role==='npc'&&x.zh);if(h)return h.zh}
- if(R?.cur?.zh)return R.cur.zh;return ''}
-function dbCopyCurrent(){const t=dbCurrentText().trim();if(!t)return toast('Chưa có câu tiếng Trung hiện tại để sao chép');const ok=()=>toast('Đã copy câu tiếng Trung. Hãy dán vào Doubao.');const fallback=()=>{try{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.focus();x.select();const done=document.execCommand('copy');x.remove();done?ok():toast('Safari không cho copy tự động; hãy chọn và sao chép câu trên màn hình.')}catch{toast('Không copy được câu này trên trình duyệt hiện tại.')}};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(ok,fallback);else fallback()}
-function dbCopyAndFocus(value){const t=String(value||'').trim();if(!t)return toast('Câu này chưa có văn bản tiếng Trung');const done=()=>{try{$('#db-frame')?.contentWindow?.focus()}catch{}toast('Đã chép câu. Chạm ô nhập trong Doubao, dán và gửi nhé. Trang ngoài không thể tự bấm Gửi bên trong iframe.')};const fail=()=>{try{const x=document.createElement('textarea');x.value=t;x.style.position='fixed';x.style.opacity='0';document.body.appendChild(x);x.focus();x.select();const ok=document.execCommand('copy');x.remove();if(ok)done();else toast('Không copy được; hãy chọn câu và sao chép thủ công.')}catch{toast('Không copy được câu này trên trình duyệt hiện tại.')}};if(navigator.clipboard?.writeText)navigator.clipboard.writeText(t).then(done,fail);else fail()}
-
 const tmo=ms=>{if(AbortSignal.timeout)return AbortSignal.timeout(ms);const c=new AbortController();setTimeout(()=>c.abort(),ms);return c.signal};
 async function ai(task,b,url='/api/ai'){let r;try{r=await fetch(url,{method:'POST',signal:tmo(75000),headers:{'Content-Type':'application/json'},body:JSON.stringify({task,...b})})}catch{throw new Error('Máy chủ không phản hồi. Nếu web vừa “ngủ”, chờ 1 phút rồi thử lại.')}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Lỗi máy chủ');return j}
 /* ---------- home ---------- */
@@ -352,15 +294,14 @@ async function aPump(){if(aBusy)return;aBusy=true;const my=aT;
 function aStop(){aT++;aBusy=false;aQ.length=0;if(aA){aA.onended=aA.onerror=null;try{aA.pause()}catch{}}if(aRes){const r=aRes;aRes=null;r()}}
 function aEnq(t,cb){aInit();try{aC.resume()}catch{}const p=aGet(t);p.catch(()=>{});aQ.push({t,p,cb});aPump()}
 if('speechSynthesis' in window){const _c=speechSynthesis.cancel.bind(speechSynthesis);speechSynthesis.cancel=()=>{aStop();_c()}}
-function say(t,cb){if(!siteVoiceEnabled()){if(cb)setTimeout(cb,0);return}if(st.voice.eng==='ai'){aStop();aEnq(t,cb)}else sysSay(t,cb)}
-function sayAdd(t){if(!siteVoiceEnabled())return;if(st.voice.eng==='ai')aEnq(t);else speechSynthesis.speak(sysU(t))}
+function say(t,cb){if(st.voice.eng==='ai'){aStop();aEnq(t,cb)}else sysSay(t,cb)}
+function sayAdd(t){if(st.voice.eng==='ai')aEnq(t);else speechSynthesis.speak(sysU(t))}
 const RATES=[0.7,0.85,1,1.2];
 function cycleRate(){const i=RATES.indexOf(st.voice.rate);st.voice.rate=RATES[(i+1)%RATES.length];LS.set('voice',st.voice);$('#rate').textContent=st.voice.rate+'x'}
 function openSet(){const vs=voices(),ai=st.voice.eng==='ai',f=fx(),vsv=()=>LS.set('voice',st.voice);
  const sl=(k,lab,min,max,step,fmt)=>`<label>${lab}: <b id="fv-${k}">${fmt(f[k])}</b></label><input type="range" data-fx="${k}" min="${min}" max="${max}" step="${step}" value="${f[k]}" style="width:100%">`;
  const db=v=>(v>0?'+':'')+v+' dB';
  modal(`<h3>Giọng đọc nhân vật</h3>
- <label id="site-voice-row"><input id="site-voice" type="checkbox" onchange="setSiteVoiceEnabled(this.checked)" ${siteVoiceEnabled()?'checked':''}> Bật giọng đọc chính của website</label>
  <div class="lvs"><button class="chip ${ai?'':'on'}" data-eng="sys">Giọng máy</button><button class="chip ${ai?'on':''}" data-eng="ai">Giọng AI (Edge / Gemini)</button></div>
  ${ai?`<label>Giọng AI</label><select id="aiv"><optgroup label="Microsoft Edge (giọng Trung chuẩn)">${EDV.map(([v,n])=>`<option value="${v}" ${v===(st.voice.ai||'Kore')?'selected':''}>${n}</option>`).join('')}</optgroup><optgroup label="Gemini">${AIV.map(v=>`<option ${v===(st.voice.ai||'Kore')?'selected':''}>${v}</option>`).join('')}</optgroup></select>`
  :(vs.length?`<label>Giọng tiếng Trung trên máy bạn</label><select id="vs"><option value="">Tự động (ưu tiên giọng chất lượng cao)</option>${vs.map(v=>`<option value="${esc(v.name)}" ${v.name===st.voice.name?'selected':''}>${esc(v.name)} · ${v.lang}</option>`).join('')}</select>`:'<div class="vic">Chưa thấy giọng tiếng Trung. Trên iPhone: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung, tải giọng “Nâng cao”.</div>')}
@@ -384,7 +325,7 @@ function openSet(){const vs=voices(),ai=st.voice.eng==='ai',f=fx(),vsv=()=>LS.se
  const vp=$('#vp');if(vp)vp.oninput=e=>{st.voice.pitch=+e.target.value;$('#vpv').textContent=(+e.target.value).toFixed(2);vsv()};
  M.querySelectorAll('[data-fx]').forEach(el=>el.oninput=()=>{const k=el.dataset.fx,v=+el.value;st.voice.fx={...(st.voice.fx||{}),[k]:v};vsv();aApply();const o=$('#fv-'+k);if(o)o.textContent=k==='semi'?(v>0?'+':'')+v+' nửa cung':k==='rev'?Math.round(v*100)+'%':db(v)});
  M.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{st.voice.fx={...PRE[b.dataset.pre]};vsv();aApply();openSet()});
- $('#vr').onclick=()=>{st.voice={name:'',rate:1,pitch:1,vol:1,eng:st.voice.eng,ai:st.voice.ai,enabled:st.voice.enabled!==false,fx:{}};vsv();aApply();openSet()};
+ $('#vr').onclick=()=>{st.voice={name:'',rate:1,pitch:1,vol:1,eng:st.voice.eng,ai:st.voice.ai,fx:{}};vsv();aApply();openSet()};
  $('#vt').onclick=()=>{aTest=st.voice.eng==='ai';say('你好！很高兴认识你。')}}
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
 /* micro dùng chung: thu âm gốc rồi gửi Gemini, không dùng nhận diện giọng nói của trình duyệt */
@@ -485,14 +426,14 @@ function hl(m){const h=m.hl,i=h?m.zh.indexOf(h):-1;return i<0?esc(m.zh):esc(m.zh
 const foot=h=>$('#foot').innerHTML=h;
 function bubble(m,last){const me=m.role==='me',lvi=pl.mode==='learn'&&pl.lang==='vi';
  return `<div class="row ${m.role} ${lvi?(me?'sv hz':'hz'):''}"><div class="b"><div class="zh">${hl(m)}</div><div class="py">${esc(m.pinyin||'')}</div><div class="vi">${esc(m.vi||'')}</div></div>
- <div class="act"><button data-a="say">🔊 Nghe lại</button><button data-a="db">豆包 · Copy câu</button>${lvi?'<button data-a="hz">中 Chữ Hán</button>':''}${me&&lvi?'':'<button data-a="sv">译 Dịch</button>'}<button data-a="sp">拼 Phiên âm</button><button data-a="ask">❓ Hỏi</button></div>
+ ${m.role==='npc'||pl.mode==='learn'?`<div class="act"><button data-a="say">🔊 Nghe lại</button>${lvi?'<button data-a="hz">中 Chữ Hán</button>':''}${me&&lvi?'':'<button data-a="sv">译 Dịch</button>'}<button data-a="sp">拼 Phiên âm</button><button data-a="ask">❓ Hỏi</button></div>`:''}
  ${last&&me&&pl.mode==='learn'?'<div id="res"></div><div id="pres"></div>':''}</div>`}
 function render(list){const el=$('#msgs');el.innerHTML=list.map((m,i)=>bubble(m,i===list.length-1)).join('');el._l=list;el.scrollTop=el.scrollHeight}
 $('#msgs').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const row=b.closest('.row'),i=[...$('#msgs').children].indexOf(row),m=$('#msgs')._l[i];
- if(b.dataset.a==='db')dbCopyAndFocus(m.zh);else if(b.dataset.a==='say')say(m.zh);else if(b.dataset.a==='ask')openAsk(m.zh);else row.classList.toggle(b.dataset.a)});
-function openPlay(sc0,mode,it){let sc=sc0;if(mode==='learn'&&st.swap)sc={...sc0,dialogue:sc0.dialogue.map(m=>({...m,role:m.role==='me'?'npc':'me'}))};sid++;askLog=[];askLine='';pl={sc,mode,lang:st.lang,i:0,hist:[],sug:[],res:{},it};$('#ntb').hidden=!(it&&ntFind(it).length);$('#rate').textContent=st.voice.rate+'x';$('#ptitle').textContent=sc.title;$('#psub').textContent=sc.partner;$('#play').classList.add('show');dbDockSync();
+ if(b.dataset.a==='say')say(m.zh);else if(b.dataset.a==='ask')openAsk(m.zh);else row.classList.toggle(b.dataset.a)});
+function openPlay(sc0,mode,it){let sc=sc0;if(mode==='learn'&&st.swap)sc={...sc0,dialogue:sc0.dialogue.map(m=>({...m,role:m.role==='me'?'npc':'me'}))};sid++;askLog=[];askLine='';pl={sc,mode,lang:st.lang,i:0,hist:[],sug:[],res:{},it};$('#ntb').hidden=!(it&&ntFind(it).length);$('#rate').textContent=st.voice.rate+'x';$('#ptitle').textContent=sc.title;$('#psub').textContent=sc.partner;$('#play').classList.add('show');
  if(mode==='learn')stepL();else{render([]);turn()}}
-function closePlay(){pronAbort();sid++;busy=false;try{chatCtl&&chatCtl.abort()}catch{}closeAsk();try{speechSynthesis.cancel()}catch{}micAbort();$('#nt').classList.remove('show');pl=null;$('#play').classList.remove('show');dbDockSync()}
+function closePlay(){pronAbort();sid++;busy=false;try{chatCtl&&chatCtl.abort()}catch{}closeAsk();try{speechSynthesis.cancel()}catch{}micAbort();$('#nt').classList.remove('show');pl=null;$('#play').classList.remove('show')}
 function endPlay(){if(!pl)return;
  if(pl.mode==='chat'){if(pl.hist.some(h=>h.role==='me'))return feedback();toast('Hãy nói ít nhất một câu để được nhận xét');return}
  if(pl.mode==='learn'&&pl.end==null){const d=pl.sc.dialogue;if(!Object.keys(pl.res).length){toast('Bạn chưa nói câu nào để chấm. Bấm ‹ nếu muốn thoát');return}
@@ -508,10 +449,10 @@ function stepL(){const d=pl.sc.dialogue;pronAbort();micAbort();try{speechSynthes
  if(m.role==='npc'){say(m.zh,()=>{if(pl&&d[pl.i]===m)setTimeout(()=>{if(pl&&d[pl.i]===m){pl.i++;stepL()}},500)});foot(`<div class="fr"><button class="pill" onclick="say(cur().zh)">🔊</button><button class="pill g" onclick="pl.i++;stepL()">Tiếp ›</button></div>`)}
  else{footMe()}}
 function footMe(next){foot(`<div class="fr"><button class="pill" onclick="say(cur().zh)">🔊 Nghe mẫu</button><button id="mic" class="mic" onclick="micL()">🎤</button><button id="pmic" class="pill" onclick="pronL()">🎧 AI chấm</button>${next?'<button class="pill g" onclick="pl.i++;stepL()">Tiếp ›</button>':'<button class="pill" onclick="pl.i++;stepL()">Bỏ qua ›</button>'}</div>`)}
-function micL(){pronAbort();micToggle(t=>{if(!pl)return;const m=cur(),s=score(m.zh,t);pl.res[pl.i]={zh:m.zh,vi:m.vi,said:t,pct:s.pct,html:s.html,miss:s.miss};$('#res').innerHTML=`<div class="sc">${s.pct}% ${s.pct>=80?'🌟 Rất tốt':s.pct>=60?'👍 Khá':'🔁 Thử lại nhé'}</div><div class="cmp zh">${s.html}</div><div class="act"><button type="button" onclick="dbCopyAndFocus(pl.res[pl.i]?.said)">豆包 · Copy câu bạn vừa đọc</button></div>`;footMe(s.pct>=60);$('#msgs').scrollTop=1e6},s=>{const r=$('#res');if(r)r.innerHTML=`<div class="vic">${esc(s)}</div>`})}
+function micL(){pronAbort();micToggle(t=>{if(!pl)return;const m=cur(),s=score(m.zh,t);pl.res[pl.i]={zh:m.zh,vi:m.vi,said:t,pct:s.pct,html:s.html,miss:s.miss};$('#res').innerHTML=`<div class="sc">${s.pct}% ${s.pct>=80?'🌟 Rất tốt':s.pct>=60?'👍 Khá':'🔁 Thử lại nhé'}</div><div class="cmp zh">${s.html}</div>`;footMe(s.pct>=60);$('#msgs').scrollTop=1e6},s=>{const r=$('#res');if(r)r.innerHTML=`<div class="vic">${esc(s)}</div>`})}
 function sumL(d){const lim=pl.end==null?d.length:pl.end,me=d.map((m,i)=>[m,i]).filter(x=>x[0].role==='me'&&x[1]<lim);if(!me.length)return'';
  const said=me.filter(x=>pl.res[x[1]]).length,bad=me.filter(x=>!pl.res[x[1]]||pl.res[x[1]].pct<80);
- return `<div class="gm"><b>📋 Tổng kết lỗi</b><div class="vic">Đã nói ${said}/${me.length} câu · cần luyện lại ${bad.length} câu</div></div>`+(bad.length?bad.map(([m,i])=>{const r=pl.res[i];return `<div class="gm">${r?`<div class="sc">${r.pct}% · sai hoặc thiếu ${r.miss} chữ</div><div class="cmp zh">${r.html}</div><div class="vic">Bạn nói: ${esc(r.said)}</div>`:`<div class="vic">Chưa luyện câu này</div><div class="zh">${esc(m.zh)}</div>`}<div class="vic">${esc(m.pinyin||'')}</div><div class="vic">${esc(m.vi||'')}</div><button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="say(this.dataset.t)">🔊 Nghe lại</button> <button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="dbCopyAndFocus(this.dataset.t)">豆包 · Copy câu</button></div>`}).join(''):'<div class="gm">🌟 Tất cả các câu đều đạt từ 80% trở lên!</div>')}
+ return `<div class="gm"><b>📋 Tổng kết lỗi</b><div class="vic">Đã nói ${said}/${me.length} câu · cần luyện lại ${bad.length} câu</div></div>`+(bad.length?bad.map(([m,i])=>{const r=pl.res[i];return `<div class="gm">${r?`<div class="sc">${r.pct}% · sai hoặc thiếu ${r.miss} chữ</div><div class="cmp zh">${r.html}</div><div class="vic">Bạn nói: ${esc(r.said)}</div>`:`<div class="vic">Chưa luyện câu này</div><div class="zh">${esc(m.zh)}</div>`}<div class="vic">${esc(m.pinyin||'')}</div><div class="vic">${esc(m.vi||'')}</div><button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="say(this.dataset.t)">🔊 Nghe lại</button></div>`}).join(''):'<div class="gm">🌟 Tất cả các câu đều đạt từ 80% trở lên!</div>')}
 /* chat mode */
 async function streamChat(body,onText){
  const ctl=chatCtl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);
@@ -553,7 +494,7 @@ const cnt=l=>{const m={};(l||[]).forEach(f=>{const t=f.type||'Lỗi';m[t]=(m[t]|
 const errHtml=l=>(l||[]).map(f=>`<div class="er">${tag(f.type||'Lỗi')}<div class="vic">Bạn nói: ${esc(f.said)}</div><div class="zhc">✔ ${esc(f.better)}</div><div class="vic">${esc(f.why)}</div></div>`).join('');
 const errBlock=l=>(l&&l.length)?`<label>Tổng kết lỗi (${l.length})</label><div>${cnt(l)}</div>${errHtml(l)}`:'<p>✅ Không có lỗi đáng kể.</p>';
 const brkHtml=b=>b?`<div class="brk">${[['grammar','Ngữ pháp'],['vocab','Từ vựng'],['content','Nội dung'],['tone','Thanh điệu'],['sound','Âm đọc'],['fluency','Trôi chảy'],['accuracy','Khớp câu mẫu']].filter(x=>b[x[0]]!=null).map(([k,n])=>{const v=Math.max(0,Math.min(100,Math.round(+b[k]||0)));return `<div><small>${n}</small><div class="bar"><i style="width:${v}%"></i></div><b>${v}</b></div>`}).join('')}</div>`:'';
-const modelHtml=m=>m&&m.zh?`<label>Bài mẫu</label><div class="gm"><div class="zhc">${esc(m.zh)}</div><div class="vic">${esc(m.pinyin)}</div><div class="vic">${esc(m.vi)}</div><button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="say(this.dataset.t)">🔊 Nghe mẫu</button> <button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="dbCopyAndFocus(this.dataset.t)">豆包 · Copy câu</button></div>`:'';
+const modelHtml=m=>m&&m.zh?`<label>Bài mẫu</label><div class="gm"><div class="zhc">${esc(m.zh)}</div><div class="vic">${esc(m.pinyin)}</div><div class="vic">${esc(m.vi)}</div><button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="say(this.dataset.t)">🔊 Nghe mẫu</button></div>`:'';
 function attachMic(btn,ta,after){btn.onclick=()=>micToggle(t=>{const v=(ta.value.trim()?ta.value.trim()+' ':'')+t;ta.value=ta.maxLength>0?v.slice(0,ta.maxLength):v;after&&after()},null,'#'+btn.id)}
 /* nhìn tranh nói: tải ảnh lên */
 let pic={img:null};
@@ -728,9 +669,9 @@ function openReflex(){
  paint()}
 const rfNew=cfg=>({id:++rfN,cfg,queue:[],log:[],themes:shuf(RF_THEMES),ti:0,prev:[],fetching:null,phase:'load',cur:null,no:0,sum:null,drill:null});
 const rfAlive=r=>R===r;
-function rfShow(){$('#rf').classList.add('show');document.body.classList.add('in-rf');dbDockSync()}
+function rfShow(){$('#rf').classList.add('show');document.body.classList.add('in-rf')}
 function rfStart(){pronAbort();micAbort();R=rfNew({...rfCfg});rfShow();rfNext()}
-function rfClose(){R&&R.stopDrill&&R.stopDrill();rfStopAsk();rfClips.forEach(c=>URL.revokeObjectURL(c.url));rfClips.clear();clearTimeout(R&&R.auto);R=null;try{speechSynthesis.cancel()}catch{}$('#rf').classList.remove('show');document.body.classList.remove('in-rf');dbDockSync()}
+function rfClose(){R&&R.stopDrill&&R.stopDrill();rfStopAsk();rfClips.forEach(c=>URL.revokeObjectURL(c.url));rfClips.clear();clearTimeout(R&&R.auto);R=null;try{speechSynthesis.cancel()}catch{}$('#rf').classList.remove('show');document.body.classList.remove('in-rf')}
 function rfBack(){if(R&&R.phase!=='sum'&&R.log.length){rfPause();if(!confirm('Thoát mà không xem tổng kết?'))return rfResume()}rfClose()}
 function rfHead(t,s,end){$('#rf-t').textContent=t;$('#rf-s').textContent=s||'';$('#rf-end').hidden=!end}
 function rfScore(r){const ok=r.log.filter(x=>x.ok===true).length,bad=r.log.filter(x=>x.ok===false).length;return{ok,bad,unk:r.log.length-ok-bad}}
@@ -933,120 +874,5 @@ $('#sn').addEventListener('click',e=>{if(e.target.id==='sn')return snClose();con
  else if(b.id==='sn-copy'){if(!sn.list.length)return toast('Sổ đang trống');const t=Object.entries(SNF).map(([k,v])=>{const l=sn.list.filter(x=>x.k===k);return l.length?v.name+'\n'+l.map(x=>'- '+[x.a,x.b,x.c].filter(Boolean).join(' | ')).join('\n'):''}).filter(Boolean).join('\n\n');
   const no=()=>toast('Không copy được trên trình duyệt này');navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('Đã copy toàn bộ sổ'),no):no()}});
 $('#sn').addEventListener('input',e=>{const t=e.target;if(t.dataset.f){(sn.draft[sn.tab]=sn.draft[sn.tab]||{})[t.dataset.f]=t.value}else if(t.id==='sn-q'){sn.q=t.value;snList()}});
-home();syncSiteVoiceUI();dbDockSync();
-</script><script>
-// Dán đoạn này vào <script> của web bạn (hoặc lưu thành file rồi <script src>).
-// Dùng:
-//   const bridge = new DoubaoBridge(document.getElementById('db-frame'));
-//   if (await bridge.ping()) {
-//     const reply = await bridge.ask('请把这句话读一遍：我想去北京。', t => console.log('đang gõ…', t));
-//     console.log(reply);
-//   }
-class DoubaoBridge {
-  constructor(iframe, origin = 'https://www.doubao.com') {
-    this.iframe = iframe;
-    this.origin = origin;
-    this.pending = new Map();
-    this.seq = 0;
-    window.addEventListener('message', (e) => {
-      if (e.origin !== this.origin || e.source !== this.iframe.contentWindow) return;
-      const d = e.data;
-      if (!d || !d.id || !this.pending.has(d.id)) return;
-      const p = this.pending.get(d.id);
-      if (d.type === 'HSK_PARTIAL') p.onPartial && p.onPartial(d.text);
-      else if (d.type === 'HSK_REPLY' || d.type === 'HSK_PONG' || d.type === 'HSK_SPEAK_DONE') { this.pending.delete(d.id); p.resolve(d); }
-      else if (d.type === 'HSK_ERROR' || d.type === 'HSK_SPEAK_ERROR') { this.pending.delete(d.id); p.reject(new Error(d.error)); }
-    });
-  }
-  _send(type, extra = {}, { onPartial, timeout } = {}) {
-    return new Promise((resolve, reject) => {
-      const id = 'm' + Date.now() + '_' + (++this.seq);
-      this.pending.set(id, { resolve, reject, onPartial });
-      this.iframe.contentWindow.postMessage({ type, id, ...extra }, this.origin);
-      setTimeout(() => {
-        if (this.pending.delete(id)) reject(new Error('Không có phản hồi từ userscript (đã cài/bật chưa?)'));
-      }, timeout);
-    });
-  }
-  // true nếu userscript đã chạy trong iframe và thấy ô nhập
-  async ping(timeout = 3000) {
-    try { const r = await this._send('HSK_PING', {}, { timeout }); this.lastPong = r; return !!(r.hasInput || r.ready); }
-    catch { return false; }
-  }
-  // Gửi text vào Doubao, trả về Promise<string> là câu trả lời cuối cùng
-  async ask(text, onPartial, timeout = 100000) {
-    const r = await this._send('HSK_ASK', { text }, { onPartial, timeout });
-    if (r.meta) this.lastMeta = r.meta;
-    return r.text;
-  }
-  // Đọc một tin nhắn của Doubao bằng giọng Doubao. Trả về { audio: ArrayBuffer (Ogg/Opus), text }
-  async speak(meta, rate, timeout = 60000) {
-    return await this._send('HSK_SPEAK', { meta: meta || this.lastMeta, rate }, { timeout });
-  }
-}
-
-let dbBridge=null,dbBusy=false;
-function dbGetBridge(){const f=document.getElementById('db-frame');if(!f)return null;if(!dbBridge)dbBridge=new DoubaoBridge(f);return dbBridge}
-async function dbAsk(textArg){
-  if(dbBusy)return toast('Doubao đang trả lời, chờ chút nhé');
-  const text=String(textArg||dbCurrentText()||'').trim();
-  if(!text)return toast('Chưa có câu tiếng Trung hiện tại');
-  try{dbEnsureFrame()}catch{}
-  const b=dbGetBridge();
-  const panel=document.getElementById('db-reply'),body=document.getElementById('db-reply-b'),title=document.getElementById('db-reply-t');
-  panel.classList.add('show');title.textContent='Đang kết nối Doubao…';body.textContent='';
-  if(!await b.ping(4000)){title.textContent='Chưa kết nối được';body.textContent=(b.lastPong&&b.lastPong.direct)?'Script đã chạy nhưng chưa có mẫu request. Hãy tự gửi MỘT tin bất kỳ trong khung Doubao (chạm vào ô chat, gõ, gửi), rồi bấm lại. Chỉ cần làm một lần.':'Không thấy userscript Doubao Direct trong khung. Kiểm tra đã cài doubao-direct.user.js và đã đăng nhập Doubao chưa.';return}
-  dbBusy=true;title.textContent='Đã gửi, đang chờ Doubao…';
-  try{
-    const r=await b.ask(text,p=>{body.textContent=p});
-    body.textContent=r;title.textContent='Doubao trả lời';
-  }catch(e){title.textContent='Lỗi';body.textContent=String(e.message||e)}
-  finally{dbBusy=false}
-}
-
-let dbAutoTimer=null,dbLastSent='';
-function dbAutoToggle(on){
-  clearInterval(dbAutoTimer);dbAutoTimer=null;
-  if(!on)return;
-  try{dbEnsureFrame()}catch{}
-  dbLastSent=String(dbCurrentText()||'').trim(); // chỉ gửi các câu MỚI từ giờ trở đi
-  dbAutoTimer=setInterval(()=>{
-    const t=String(dbCurrentText()||'').trim();
-    if(t&&t!==dbLastSent&&!dbBusy){dbLastSent=t;dbAsk(t)}
-  },1000);
-  toast('Đã bật tự gửi: từ câu mới tiếp theo sẽ tự gửi cho Doubao');
-}
-
-function dbCopyReply(){
-  const t=document.getElementById('db-reply-b').textContent;
-  try{navigator.clipboard.writeText(t).then(()=>toast('Đã copy'))}catch(e){toast('Không copy được')}
-}
-window.addEventListener('message',e=>{
-  if(e.origin!=='https://www.doubao.com'||!e.data||e.data.type!=='HSK_SNIFF')return;
-  document.getElementById('db-reply').classList.add('show');
-  document.getElementById('db-reply-t').textContent='Request Doubao bắt được';
-  document.getElementById('db-reply-b').textContent=String(e.data.text||'');
-  try{e.source.postMessage({type:'HSK_SNIFF_ACK'},e.origin)}catch(x){}
-});
-
-const DB_SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
-let dbAudio=null;
-async function dbSpeak(){
-  const b=dbGetBridge();
-  const panel=document.getElementById('db-reply'),body=document.getElementById('db-reply-b'),title=document.getElementById('db-reply-t');
-  if(!b||!b.lastMeta){toast('Chưa có câu trả lời nào của Doubao để đọc (bấm ⚡ Hỏi Doubao trước)');return}
-  // mở khoá âm thanh ngay trong cú chạm này (iOS chỉ cho phát sau thao tác chạm thật)
-  if(!dbAudio)dbAudio=new Audio();
-  dbAudio.src=DB_SILENT;try{dbAudio.play().catch(()=>{})}catch(e){}
-  panel.classList.add('show');title.textContent='Giọng Doubao';body.textContent='Đang lấy giọng đọc…';
-  try{
-    const r=await b.speak(b.lastMeta);
-    const can=dbAudio.canPlayType('audio/ogg; codecs=opus');
-    body.textContent='Đã nhận âm thanh ('+Math.round(r.audio.byteLength/1024)+' KB'+(r.text?', câu: '+r.text.slice(0,60):'')+'). '+(can?'Đang phát…':'Safari này chưa tự phát được Ogg Opus, mình sẽ thử phát; nếu không có tiếng cần thêm bộ giải mã.');
-    dbAudio.src=URL.createObjectURL(new Blob([r.audio],{type:'audio/ogg; codecs=opus'}));
-    await dbAudio.play();
-    body.textContent+=' ✓ phát được.';
-  }catch(e){title.textContent='Lỗi giọng đọc';body.textContent=String(e.message||e)}
-}
-</script>
-</body></html>
+home();
+</script></body></html>
