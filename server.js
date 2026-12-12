@@ -484,7 +484,7 @@ async function gem(prompt,models=MODELS,maxTok=0,extra=[],opt={}){
     if(t<1){await sleep(2500);continue}quota=true;break}
    if(r.status===400&&TV[vi]&&THINK_ERR.test(m)){THINK.set(model,vi+1);t--;continue}   // model không nhận kiểu suy nghĩ này → đổi phương án, nhớ cho lần sau
    if(r.status===404)break;
-   if(r.status>=500){await sleep(1000*(t+1));continue}
+   if(r.status>=500){if(t>=1&&model!==models[models.length-1])break;await sleep(1000*(t+1));continue}   // quá tải: thử lại một lần rồi sang model dự phòng
    throw new Error(last);
   }
  }
