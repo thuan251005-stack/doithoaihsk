@@ -433,7 +433,7 @@ $('#msgs').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(
  if(b.dataset.a==='say')say(m.zh);else if(b.dataset.a==='ask')openAsk(m.zh);else row.classList.toggle(b.dataset.a)});
 function openPlay(sc0,mode,it){let sc=sc0;if(mode==='learn'&&st.swap)sc={...sc0,dialogue:sc0.dialogue.map(m=>({...m,role:m.role==='me'?'npc':'me'}))};sid++;askLog=[];askLine='';pl={sc,mode,lang:st.lang,i:0,hist:[],sug:[],res:{},it};$('#ntb').hidden=!(it&&ntFind(it).length);$('#rate').textContent=st.voice.rate+'x';$('#ptitle').textContent=sc.title;$('#psub').textContent=sc.partner;$('#play').classList.add('show');
  if(mode==='learn')stepL();else{render([]);turn()}}
-function closePlay(){pronAbort();sid++;busy=false;try{chatCtl&&chatCtl.abort()}catch{}closeAsk();try{speechSynthesis.cancel()}catch{}micAbort();$('#nt').classList.remove('show');pl=null;$('#play').classList.remove('show')}
+function closePlay(){hfOff();pronAbort();sid++;busy=false;try{chatCtl&&chatCtl.abort()}catch{}closeAsk();try{speechSynthesis.cancel()}catch{}micAbort();$('#nt').classList.remove('show');pl=null;$('#play').classList.remove('show')}
 function endPlay(){if(!pl)return;
  if(pl.mode==='chat'){if(pl.hist.some(h=>h.role==='me'))return feedback();toast('Hãy nói ít nhất một câu để được nhận xét');return}
  if(pl.mode==='learn'&&pl.end==null){const d=pl.sc.dialogue;if(!Object.keys(pl.res).length){toast('Bạn chưa nói câu nào để chấm. Bấm ‹ nếu muốn thoát');return}
@@ -472,14 +472,76 @@ async function turn(){micAbort();busy=true;const my=sid,el=$('#msgs');render(pl.
   if(my!==sid)return;flush(all,true);const zh=all.trim();if(!zh)throw new Error('AI không trả lời, thử lại nhé.');
   m={role:'npc',zh,pinyin:'',vi:''};pl.hist.push(m)}
  catch(e){if(my!==sid)return;toast(e.message);pl.sug=[]}
- busy=false;render(pl.hist);chatFoot();
+ busy=false;render(pl.hist);chatFoot();hfKick(my);
  if(m)ai('notes',{...base,zh:m.zh,history:h0}).then(n=>{if(!pl||!pl.hist.includes(m))return;m.pinyin=n.pinyin||'';m.vi=n.vi||'';const last=pl.hist[pl.hist.length-1]===m;render(pl.hist);
   if(last){pl.sug=n.suggestions||[];const s=$('#foot .sug');if(s)s.innerHTML=pl.sug.map(x=>`<button data-s="${esc(x)}">${esc(x)}</button>`).join('')}}).catch(()=>{})}
 function chatFoot(){foot(`<div class="sug">${(pl.sug||[]).map(s=>`<button data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+ <div class="fr" style="margin:4px 0"><button id="hf" class="pill ${HF.on?'g':''}" onclick="hfToggle()">${HF.on?'🎙 Rảnh tay: BẬT':'🎙 Rảnh tay'}</button></div>
  <div class="fr"><input class="ti" id="ti" placeholder="Gõ tiếng Trung…" ${busy?'disabled':''}><button class="pill" onclick="sendT($('#ti').value)">➤</button><button id="mic" class="mic" onclick="micC()" ${busy?'disabled':''} style="width:56px;height:56px;font-size:24px;padding:0">🎤</button></div>`);
  $('#ti').onkeydown=e=>{if(e.key==='Enter')sendT(e.target.value)};
  $('#foot .sug').onclick=e=>{const s=e.target.dataset.s;if(s)sendT(s)}}
 function micC(){micToggle(t=>sendT(t),s=>{const i=$('#ti');if(i)i.placeholder=s||'Gõ tiếng Trung…'})}
+/* ===== Chế độ RẢNH TAY (kiểu 4Speak): AI nói xong -> tự mở micro -> bạn ngừng nói thì tự gửi -> AI đáp -> lặp lại =====
+   Dùng lại sendAudio('stt') và sendT() có sẵn. Không cần sửa server. Chỉnh độ nhạy ở đối tượng HF. */
+const HF={on:false,idle:0,c:null,tw:0,SIL:1600,WAIT:9000,MAX:30000,CAL:700};   // SIL: im lặng bao lâu (ms) thì coi là nói xong · WAIT: chờ bạn mở lời · MAX: mỗi lượt tối đa · CAL: đo tiếng ồn nền
+const hfChat=()=>!!(pl&&pl.mode==='chat');
+function hfBtn(){const b=$('#hf');if(!b)return;b.classList.toggle('g',HF.on);b.textContent=HF.on?'🎙 Rảnh tay: BẬT':'🎙 Rảnh tay'}
+function hfStatus(s){const i=$('#ti');if(i)i.placeholder=s||'Gõ tiếng Trung…'}
+function hfOff(){HF.on=false;HF.idle=0;clearTimeout(HF.tw);hfBtn()}
+function hfIdle(){return !aBusy&&!aQ.length&&!(window.speechSynthesis&&speechSynthesis.speaking)}   // AI đã nói hết chưa
+function hfToggle(){
+ if(HF.on){hfOff();micAbort();hfStatus('');const m=$('#mic');if(m){m.classList.remove('rec');m.textContent='🎤'}return toast('Đã tắt chế độ rảnh tay.')}
+ if(!navigator.mediaDevices||!window.MediaRecorder)return toast('Trình duyệt không hỗ trợ ghi âm. Hãy gõ chữ.');
+ try{HF.c=HF.c||new(window.AudioContext||window.webkitAudioContext)();HF.c.resume()}catch{}   // tạo trong lúc bấm để iPhone cho phép
+ HF.on=true;HF.idle=0;hfBtn();toast('Rảnh tay: AI nói xong là micro tự mở, bạn nói xong và im lặng là tự gửi.');hfKick(sid)}
+function hfKick(my){
+ if(!HF.on||!hfChat()||my!==sid)return;clearTimeout(HF.tw);let ok=0;
+ const poll=()=>{if(!HF.on||!hfChat()||my!==sid)return;
+  if(busy||rec){ok=0;HF.tw=setTimeout(poll,300);return}
+  if(hfIdle()){if(++ok>=2){HF.tw=setTimeout(()=>hfListen(my),350);return}}else ok=0;   // chờ thêm một chút để micro không thu phải đuôi tiếng AI
+  HF.tw=setTimeout(poll,200)};
+ poll()}
+async function hfListen(my){
+ if(!HF.on||!hfChat()||my!==sid||busy||rec)return;
+ let s,m,an=null,src=null,timer,dead=false,heard=false;
+ const off=()=>{try{s&&s.getTracks().forEach(t=>t.stop())}catch{}};
+ const ui=on=>{const b=$('#mic');if(b){b.classList.toggle('rec',on);b.textContent=on?'⏹':'🎤'}};
+ const job=rec={sel:'#mic',state:'wait',
+  stop(){if(job.state==='rec'){job.state='busy';try{m.stop()}catch{job.cancel();if(rec===job)rec=null}}else if(job.state==='wait'){job.cancel();if(rec===job)rec=null}},
+  cancel(){dead=true;clearInterval(timer);try{m&&m.state!=='inactive'&&m.stop()}catch{}try{src&&src.disconnect()}catch{}off();ui(false);hfStatus('')}};
+ try{s=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch{if(rec===job)rec=null;off();ui(false);hfOff();return toast('Không bật được micro nên đã tắt rảnh tay. Hãy cho phép trang này dùng micro rồi bấm 🎙 lại.')}
+ if(dead||!HF.on||my!==sid){off();if(rec===job)rec=null;return}
+ try{const c=HF.c=HF.c||new(window.AudioContext||window.webkitAudioContext)();await c.resume().catch(()=>{});src=c.createMediaStreamSource(s);an=c.createAnalyser();an.fftSize=1024;src.connect(an)}catch{an=null}
+ if(dead)return;
+ try{m=new MediaRecorder(s,{audioBitsPerSecond:32000})}catch{m=new MediaRecorder(s)}
+ const ch=[];m.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ m.onstop=async()=>{clearInterval(timer);try{src&&src.disconnect()}catch{}off();if(dead)return;
+  job.state='busy';ui(false);const b=$('#mic');if(b)b.textContent='⏳';hfStatus('Đã gửi cho Gemini, đang nghe…');
+  let text='',err='';
+  try{if(!heard)throw new Error('');const blob=new Blob(ch,{type:m.mimeType||'audio/webm'});if(blob.size<1500)throw new Error('');
+   const d=await sendAudio('stt',{},blob);if(!d.heard||!d.text)throw new Error('Gemini chưa nghe rõ, mời bạn nói lại.');text=d.text}
+  catch(e){err=e.message||''}
+  if(dead)return;if(rec===job)rec=null;hfStatus('');ui(false);
+  if(!HF.on||!hfChat()||my!==sid)return;
+  if(text){HF.idle=0;return sendT(text)}
+  if(err)toast(err);
+  if(++HF.idle>=2){hfOff();return toast('Không nghe thấy bạn nói nên đã tắt rảnh tay. Bấm 🎙 để bật lại.')}
+  hfKick(my)};
+ m.start();job.state='rec';ui(true);hfStatus('🟢 Mời bạn nói… (im lặng khoảng 1,5 giây là tự gửi)');
+ const buf=an?new Float32Array(an.fftSize):null,t0=Date.now();let floor=1,loud=0,lastLoud=t0;
+ timer=setInterval(()=>{if(job.state!=='rec')return;const now=Date.now();
+  if(now-t0>HF.MAX)return job.stop();
+  if(!an){heard=true;return}   // không đo được âm lượng: bấm ⏹ để gửi
+  an.getFloatTimeDomainData(buf);let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];const rms=Math.sqrt(sum/buf.length);
+  if(now-t0<HF.CAL){floor=Math.min(floor,rms);return}
+  const thr=Math.min(0.06,Math.max(0.02,floor*3));
+  if(rms>thr){loud++;lastLoud=now;if(loud>=3&&!heard){heard=true;hfStatus('🟢 Đang nghe bạn nói…')}}else loud=0;
+  if(heard&&now-lastLoud>HF.SIL)return job.stop();
+  if(!heard&&now-t0>HF.WAIT)return job.stop()},50)}
+document.addEventListener('visibilitychange',()=>{   // ra khỏi trang thì tạm dừng, quay lại thì nghe tiếp
+ if(document.hidden){clearTimeout(HF.tw);if(HF.on&&rec&&rec.sel==='#mic'&&rec.state==='rec')micAbort()}
+ else if(HF.on&&hfChat())hfKick(sid)});
 function sendT(t){t=(t||'').trim();if(!t||busy||!pl)return;pl.hist.push({role:'me',zh:t});pl.sug=[];turn()}
 async function feedback(){modal('<h3>Nhận xét buổi hội thoại</h3><p class="dots">AI đang chấm</p>');
  try{const r=await ai('feedback',{level:pl.sc.lv,focus:focusOf(pl.sc),history:pl.hist.slice(-16).map(h=>({role:h.role,zh:h.zh}))});
