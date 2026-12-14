@@ -5,31 +5,32 @@ const sec=n=>{let v=process.env[n]||'';if(!v)for(const p of ['/etc/secrets/'+n,p
 // Xoay vòng nhiều khóa Gemini: GEMINI_API_KEYS=khoa1,khoa2,khoa3 (hoặc một khóa trong GEMINI_API_KEY)
 let ki=0;const KEYS=[...new Set([sec('GEMINI_API_KEYS'),sec('GEMINI_API_KEY')].join(',').split(/[\s,;|]+/).filter(Boolean))],KEY=KEYS[0]||'',MODEL=process.env.GEMINI_MODEL||'gemini-flash-latest',PORT=process.env.PORT||3000;
 const lv=(n,noLen)=>`Trình độ HSK 3.0 bậc ${n} (hệ 9 bậc theo Tiêu chuẩn trình độ tiếng Trung giáo dục quốc tế 2021; bậc 1-3 sơ cấp, 4-6 trung cấp, 7-9 cao cấp): chỉ dùng từ vựng và ngữ pháp trong phạm vi bậc ${n} ${noLen?'':' (bậc 1-2: câu rất ngắn 4-10 chữ; bậc 3-4: độ dài vừa; bậc 5+: tự nhiên, phong phú)'}. Chữ giản thể.`;
+// Hồ sơ nói chuyện theo từng bậc HSK 3.0
 const LVP={
-1:{len:'3-8 chữ, một ý',v:'khoảng 500 từ cơ bản nhất (gia đình, ăn uống, số, giờ, ngày, mua đồ, nơi chốn quen thuộc, sở thích đơn giản)',ok:'câu đơn: 是, 有, 在, 想, 喜欢, 会, 吗, 呢, 很, 不, 没, 也, 都, 和, 了 đơn giản, 几/什么/哪儿/谁/多少/怎么',no:'把, 被, 比, 虽然…但是, 因为…所以, 如果…就, 连…都, bổ ngữ xu hướng hoặc khả năng, thành ngữ, tiếng lóng, từ sách vở',st:'phản ứng cực ngắn 哇, 真的？, 是吗？, 好啊！, 我也是！, 哈哈, 嗯, 啊; hay nhắc lại một phần lời người học; mỗi lượt chỉ cần MỘT phản ứng hoặc MỘT ý; chỉ hỏi lại khi thật tự nhiên (không lượt nào cũng hỏi)',ex:'Người học: 我喜欢吃面条。 → 我也喜欢。你常吃吗？ | Người học: 我今天很累。 → 是吗？那你早点休息吧！'},
-2:{len:'5-12 chữ, 1-2 câu ngắn',v:'khoảng 1.270 từ (sinh hoạt hằng ngày, thời tiết, đi lại, mua sắm, học tập và công việc cơ bản)',ok:'thêm 在/正在, 过, 了 hoàn thành, 要/可以/应该, 比 đơn giản, 一起, 吧, 还, 就, 太…了, 有点儿, 一点儿, 因为…所以 đơn giản, bổ ngữ kết quả đơn giản (吃完, 看到), 得 đơn giản (说得好)',no:'把, 被, 连…都, 虽然…但是 dài, thành ngữ, từ sách vở, câu có nhiều mệnh đề lồng nhau',st:'đuôi câu 吧, 啊, 呢, 啦; phản ứng 真的吗？, 不会吧！, 对啊, 是啊, 还行, 太好了！; một câu phản hồi; đôi khi thêm một câu kể ngắn về mình hoặc một câu hỏi (không lượt nào cũng có)',ex:'Người học: 我昨天去商店买衣服了。 → 是吗？买了什么？我最近也想买一件。 | Người học: 我不太喜欢吃辣的。 → 啊？真的吗？我每天都吃。'},
-3:{len:'8-16 chữ, 1-2 câu',v:'khoảng 2.250 từ (đời sống đầy đủ, du lịch, khám bệnh, công việc, kế hoạch, cảm xúc cơ bản)',ok:'thêm 把 và 被 đơn giản, 虽然…但是, 如果…就, 一边…一边, 越来越, 比较, 觉得, 听说, 着, bổ ngữ xu hướng và khả năng thông dụng (听不懂, 出去), 先…再…, 只要…就, 快…了',no:'连…都, 何况, 与其…不如, thành ngữ (trừ vài cụm rất thông dụng), từ trừu tượng hoặc sách vở',st:'对了, 其实, 不会吧, 挺…的, 有点, 还行, 算了, 哎呀, 就是, 那个… (ngập ngừng nhẹ); thỉnh thoảng kể một chuyện nhỏ của mình trong 1 câu',ex:'Người học: 我周末去爬山了。 → 爬哪座山？我上次爬完，累得不想动。 | Người học: 我最近有点忙。 → 怎么了，工作很多吗？'},
-4:{len:'10-20 chữ, 1-2 câu, được dùng câu ghép',v:'khoảng 3.250 từ (công việc, học tập, xã hội, ý kiến cá nhân đơn giản, kinh nghiệm)',ok:'thêm 连…都, 不但…而且, 既然…就, 除非, 否则, 难怪, 幸亏, 简直, 原来, 竟然, 本来, 反正, 万一, 对…来说, 一旦',no:'từ trang trọng hoặc sách vở (因此, 然而, 鉴于), thành ngữ lạ; thành ngữ chỉ tối đa 1 cụm rất thông dụng và chỉ khi hợp ngữ cảnh',st:'算了吧, 随便, 无所谓, 差不多, 好像, 对对对, 可不是嘛, 说实话; nêu ý kiến kèm lý do ngắn; hơi đùa hoặc hơi than',ex:'Người học: 我不太喜欢吃辣。 → 不会吧，我顿顿都得放辣椒。 | Người học: 我想换工作。 → 真的假的？是不是最近太累了？'},
-5:{len:'12-25 chữ, 1-3 câu',v:'khoảng 4.300 từ (xã hội, văn hóa, giáo dục, công nghệ, tâm lý, kinh tế đời thường)',ok:'thêm 何况, 与其…不如, 反而, 毕竟, 倒是, 未必, 以免, 无论…都, 尽管…还是; thành ngữ và quán ngữ thông dụng dùng vừa phải (马马虎虎, 说来话长, 一举两得)',no:'từ văn viết quá trang trọng, thành ngữ hiếm, tiếng lóng quá mới',st:'nói lửng và tự sửa lời (就是…怎么说呢), đồng tình có điều kiện (话是这么说，不过…), phản bác nhẹ, tiếng lóng giới trẻ thông dụng (靠谱, 给力, 离谱, 佛系) rất vừa phải',ex:'Người học: 我最近工作压力有点大。 → 唉，我懂。我前阵子也是，天天加班，后来干脆换了个节奏，反而轻松多了。'},
-6:{len:'15-30 chữ, 1-3 câu',v:'khoảng 5.450 từ (hầu hết đề tài đời thường và xã hội)',ok:'ngữ pháp đầy đủ, câu dài nhưng vẫn là lời nói; thành ngữ, tục ngữ, 歇后语 thông dụng; ẩn ý và mỉa mai nhẹ',no:'văn phong sách vở, từ chuyên ngành hiếm',st:'tiếng lóng mạng phổ biến (绝了, 离谱, 笑死我了, 破防, 内卷); nói giảm nói tránh; chuyển ý bất ngờ như người thật',ex:'Người học: 我觉得现在年轻人太焦虑了。 → 可不是嘛，大家都在比，毕竟房价摆在那儿。不过话说回来，焦虑也不全是坏事吧？'},
-7:{len:'tự nhiên như người bản xứ, câu ngắn dài đan xen',v:'vốn từ rộng (bậc 7-9), kể cả từ trừu tượng khi cần',ok:'dùng tự do: thành ngữ, tục ngữ, 歇后语, tiếng lóng mạng, câu cụt, nói lửng, ẩn ý, châm biếm, chơi chữ, 儿化 nếu nhân vật là người miền Bắc',no:'văn viết, giọng diễn thuyết, giọng báo chí',st:'đổi chủ đề giữa chừng, ngắt lời, nói một nửa câu, phản ứng bằng một tiếng; bàn đề tài trừu tượng nhưng vẫn bằng lời nói',ex:'Người học: 现在的年轻人都想躺平。 → 躺平？说得容易。真躺下去了，房租谁给你交啊？'}
+1:{len:'3-10 chữ, một ý rất ngắn',v:'khoảng 500 từ cơ bản nhất (gia đình, ăn uống, số, giờ, ngày, mua đồ, nơi chốn quen thuộc, sở thích đơn giản)',ok:'câu đơn: 是, 有, 在, 想, 要, 喜欢, 会, 吗, 呢, 很, 不, 没, 也, 都, 和, 了 đơn giản, 几/什么/哪儿/谁/多少/怎么',no:'把, 被, 比, 虽然…但是, 因为…所以, 如果…就, 连…都, bổ ngữ phức tạp, thành ngữ, từ sách vở',st:'phản ứng siêu ngắn 哇, 真的？, 是吗？, 好呀！, 行吧, 没事儿, 哎呀, 嗯; hay nhắc lại một mẩu lời đối phương; không lượt nào cũng hỏi',ex:'Người học: 我喜欢吃面条。 → 我也喜欢，你常吃吗？ | Người học: 我今天很累。 → 是吗？那早点休息吧。'},
+2:{len:'5-15 chữ, 1-2 câu ngắn',v:'khoảng 1.270 từ (sinh hoạt hằng ngày, thời tiết, đi lại, mua sắm, học tập và công việc cơ bản)',ok:'thêm 在/正在, 过, 了 hoàn thành, 要/可以/应该, 比 đơn giản, 一起, 吧, 还, 就, 太…了, 有点儿, 一点儿, 因为…所以 đơn giản, bổ ngữ kết quả đơn giản (吃完, 看到), 得 đơn giản (说得好)',no:'把, 被, 连…都, 虽然…但是 dài, thành ngữ, từ sách vở, câu có nhiều mệnh đề lồng nhau',st:'đuôi câu 吧, 啊, 呢, 啦; phản ứng 真的吗？, 不会吧！, 对啊, 还行, 没事儿; một câu đáp gọn rồi có thể thêm 1 chi tiết thực tế',ex:'Người học: 我昨天去买衣服了。 → 真的？买了什么？我最近也想买。 | Người học: 我不太喜欢吃辣的。 → 啊？真的吗？我可喜欢吃了。'},
+3:{len:'8-22 chữ, 1-2 câu',v:'khoảng 2.250 từ (đời sống đầy đủ, du lịch, khám bệnh, công việc, kế hoạch, cảm xúc cơ bản)',ok:'thêm 把 và 被 đơn giản, 虽然…但是, 如果…就, 一边…一边, 越来越, 比较, 觉得, 听说, 着, bổ ngữ xu hướng và khả năng thông dụng (听不懂, 出去), 先…再…, 只要…就, 快…了',no:'连…都, 何况, 与其…不如, thành ngữ (trừ vài cụm rất thông dụng), từ trừu tượng hoặc sách vở',st:'对了, 其实, 不会吧, 挺…的, 有点儿, 还行, 算了, 哎呀, 就是, 行吧',ex:'Người học: 我周末去爬山了。 → 爬哪座山？我上次爬完累得不想动。 | Người học: 我最近有点忙。 → 怎么了，工作很多吗？'},
+4:{len:'10-28 chữ, 1-2 câu tự nhiên',v:'khoảng 3.250 từ (công việc, học tập, xã hội, ý kiến cá nhân, kinh nghiệm)',ok:'thêm 连…都, 不但…而且, 既然…就, 除非, 否则, 难怪, 幸亏, 简直, 原来, 竟然, 本来, 反正, 万一, 对…来说, 一旦',no:'từ trang trọng hoặc sách vở (因此, 然而, 鉴于), thành ngữ lạ',st:'算了吧, 随便, 无所谓, 差不多, 好像, 对对对, 可不是嘛, 说实话, 怪不得; nêu ý kiến kèm lý do ngắn',ex:'Người học: 我不太喜欢吃辣。 → 不会吧，我顿顿都得放辣椒。 | Người học: 我想换工作。 → 真的假的？是不是最近太累了？'},
+5:{len:'12-35 chữ, 1-3 câu',v:'khoảng 4.300 từ (xã hội, văn hóa, giáo dục, công nghệ, tâm lý, kinh tế đời thường)',ok:'thêm 何况, 与其…不如, 反而, 毕竟, 倒是, 未必, 以免, 无论…都, 尽管…还是; thành ngữ và quán ngữ thông dụng vừa phải (马马虎虎, 说来话长, 一举两得)',no:'từ văn viết quá trang trọng, thành ngữ hiếm',st:'nói lửng và tự sửa lời (就是…怎么说呢), đồng tình có điều kiện (话是这么说，不过…), khẩu ngữ tự nhiên (靠谱, 离谱, 那倒是)',ex:'Người học: 我最近工作压力有点大。 → 唉，我懂。我前阵子也天天加班，后来换了个节奏，反而轻松多了。'},
+6:{len:'15-42 chữ, 1-3 câu',v:'khoảng 5.450 từ (hầu hết đề tài đời thường và xã hội)',ok:'ngữ pháp đầy đủ, câu dài nhưng vẫn là lời nói; thành ngữ, tục ngữ, 歇后语 thông dụng; ẩn ý và mỉa mai nhẹ',no:'văn phong sách vở, từ chuyên ngành hiếm',st:'tiếng lóng phổ biến vừa phải (绝了, 离谱, 笑死我了, 破防); nói giảm nói tránh; nhịp đối đáp tự nhiên như người thật',ex:'Người học: 我觉得现在年轻人太焦虑了。 → 可不是嘛，大家都在比。不过话说回来，有压力也不全是坏事吧？'},
+7:{len:'tự nhiên như người bản xứ, câu ngắn dài đan xen',v:'vốn từ rộng (bậc 7-9), kể cả từ trừu tượng khi cần',ok:'dùng tự do: thành ngữ, tục ngữ, 歇后语, tiếng lóng, câu cụt, nói lửng, ẩn ý, châm biếm nhẹ',no:'văn viết, giọng diễn thuyết, giọng báo chí',st:'nhịp đối đáp như người thật ngoài đời: ngắn dài đan xen, phản ứng đúng cảm xúc',ex:'Người học: 现在的年轻人都想躺平。 → 躺平？说得容易。真躺下去了，房租谁给你交啊？'}
 };
 const lvc=(n,ex)=>{const p=LVP[Math.min(Math.max(+n||3,1),7)];return `HỒ SƠ NÓI CHUYỆN BẬC ${n} (bắt buộc tuân thủ):
-- Độ dài mỗi lượt: ${p.len} (đây là mức TRẦN, không phải mức cố định: nhiều lượt ngắn hơn hẳn).
+- Độ dài mỗi lượt: ${p.len} (đây là mức TRẦN: nhiều lượt ngắn gọn tự nhiên hơn).
 - Vốn từ: ${p.v}.
 - Ngữ pháp được dùng: ${p.ok}.
 - TUYỆT ĐỐI KHÔNG dùng: ${p.no}.
-- Cách tạo cảm giác tự nhiên ở bậc này: ${p.st}.`+(ex?`
+- Cách tạo cảm giác tự nhiên: ${p.st} (được dùng vài từ đệm cảm thán siêu ngắn như 哎呀/哇/对啊/行吧/没事儿 cho tự nhiên, nhưng từ vựng nội dung và ngữ pháp vẫn phải thuộc bậc ${n}).`+(ex?`
 - Ví dụ lấy giọng, không chép lại: ${p.ex}`:'')};
 const ERR='Mỗi lỗi có "type" là một trong: "Ngữ pháp", "Từ vựng", "Sai chữ", "Nội dung". Chỉ nêu lỗi thật sự (không bịa, không bắt lỗi dấu câu hay viết hoa); câu đúng thì không đưa vào. Lời người học có thể đến từ nhận diện giọng nói nên bỏ qua dấu câu; chữ đồng âm sai nhỏ thì ghi "Sai chữ".';
 const ERRJ='{"type":"Ngữ pháp|Từ vựng|Sai chữ|Nội dung","said":"đoạn người học nói hoặc viết sai","better":"cách sửa bằng tiếng Trung","why":"giải thích tiếng Việt dưới 20 chữ"}';
 const BRK='"breakdown":{"grammar":số 0-100,"vocab":số 0-100,"content":số 0-100}';
 const RFRULE='dir: vz = dịch câu tiếng Việt "q" sang tiếng Trung; zv = dịch câu tiếng Trung "q" sang tiếng Việt; qa = trả lời câu hỏi tiếng Trung "q". "ref" chỉ là MỘT đáp án mẫu: mọi cách nói khác đúng ngữ pháp, đúng nghĩa (với qa: trả lời hợp lý bằng tiếng Trung, nội dung tự do) đều tính ĐÚNG. Bỏ qua dấu câu, viết hoa, số viết bằng chữ số hay chữ. Với zv, dịch thoát ý đúng nghĩa là đúng. Nếu voice=true thì lời đến từ nhận diện giọng nói: bỏ qua chữ đồng âm bị nhận nhầm. Câu bị bỏ dở vì hết giờ tính là sai.';
 const RFONE='{"ok":true hoặc false,"type":"nếu sai: Trật tự từ|Dùng từ|Thiếu từ|Thừa từ|Ngữ pháp|Hiểu sai nghĩa|Sai chữ|Nội dung; nếu đúng để rỗng","wrong":"đoạn sai chép nguyên văn từ said, rỗng nếu đúng hoặc không chỉ được","better":"MỘT câu đúng (ưu tiên sửa từ câu của người học; vz và qa viết tiếng Trung, zv viết tiếng Việt)","pinyin":"pinyin của better nếu là tiếng Trung, ngược lại rỗng","why":"lỗi sai, tiếng Việt dưới 15 chữ, rỗng nếu đúng"}';
-/* ---- Dữ liệu giọng tự nhiên dùng riêng cho P.scenario (tạo bài học) ---- */
-const FS12=[
-`Hồ sơ: vui, mua được cam ngọt, hoa quả nhỏ mà ngon
-Nhân vật: 橘子好甜。
+
+/* ---- Mẫu hội thoại đời thường phong cách Doubao: chia 2 nhóm (Tán gẫu đời thường vs Giao dịch/Dịch vụ/Công việc) ---- */
+const FS12=[   // đã lọc vừa tầm HSK 1-2
+`Nhân vật: 橘子好甜。
 Người học: 我也爱吃橘子。
 Nhân vật: 是吗？
 Người học: 昨天我买了三个。
@@ -38,8 +39,38 @@ Người học: 我买的有点贵。
 Nhân vật: 看，这个最大。
 Người học: 哇！
 Nhân vật: 给你吧。`,
-`Hồ sơ: hơi mệt, đi mưa về ướt giày, chỉ muốn ngồi nghỉ
-Nhân vật: 我的鞋里都是水。
+`Nhân vật: 外面下大雨了。
+Người học: 啊？
+Nhân vật: 我没坐车，走回来的。
+Người học: 你累不累？
+Nhân vật: 有点累。我想坐一下。
+Người học: 喝水吗？
+Nhân vật: 好啊，谢谢。`,
+`Nhân vật: 楼下有一只小猫。
+Người học: 真的？白的吗？
+Nhân vật: 不是，黑的。
+Người học: 它在做什么？
+Nhân vật: 在睡觉。
+Người học: 现在还睡？
+Nhân vật: 对呀。
+Người học: 我想去看看。
+Nhân vật: 好，一起去。`,
+`Nhân vật: 车走了。
+Người học: 我们快跑？
+Nhân vật: 不跑了，我太累了。
+Người học: 下一辆还要等很久吗？
+Nhân vật: 要等十多分钟。
+Người học: 那边有椅子。
+Nhân vật: 太好了，坐一会儿吧。`,
+`Nhân vật: 哎呀，好热！
+Người học: 怎么了？
+Nhân vật: 水太热了。
+Người học: 等一下再喝吧。
+Nhân vật: 可是我现在很想喝。
+Người học: 那我也有点渴了。
+Nhân vật: 你自己去拿一杯。`];
+const FS34=[
+`Nhân vật: 我的鞋里都是水。
 Người học: 啊？
 Nhân vật: 外面下大雨了。
 Người học: 我刚才出去，雨还很小。
@@ -48,19 +79,7 @@ Người học: 你没坐车吗？
 Nhân vật: 没有，走回来的。
 Người học: 那快换一双吧。
 Nhân vật: 等一下，太累了。`,
-`Hồ sơ: thích thú, thấy mèo con dưới nhà, mèo chỉ thích ngủ
-Nhân vật: 楼下有只小猫。
-Người học: 真的？白色的吗？
-Nhân vật: 不是，黑的。
-Người học: 它在做什么？
-Nhân vật: 睡觉。
-Người học: 现在还睡？
-Nhân vật: 叫它也不起来。
-Người học: 我想去看看。
-Nhân vật: 走，别大声。`];
-const FS34=[
-`Hồ sơ: ỉu xìu, bánh bao nguội mất, xếp hàng mãi mới mua được
-Nhân vật: 包子都凉了。
+`Nhân vật: 包子都凉了。
 Người học: 啊，那还吃吗？
 Nhân vật: 吃，饿死了。
 Người học: 热一下不行吗？
@@ -69,8 +88,7 @@ Người học: 店里买的？
 Nhân vật: 对，排了半天队。
 Người học: 结果还是凉的。
 Nhân vật: 别说了。`,
-`Hồ sơ: bất ngờ, gặp lại bạn cũ trên đường, vội quá nên tiếc
-Nhân vật: 刚才碰到一个熟人。
+`Nhân vật: 刚才碰到一个熟人。
 Người học: 谁啊？
 Nhân vật: 高中同学，好几年没见了。
 Người học: 那你们聊了很久吧？
@@ -78,10 +96,36 @@ Nhân vật: 没有，就说了几句。
 Người học: 为什么？
 Nhân vật: 他急着上班。
 Người học: 留电话了吗？
-Nhân vật: ……忘了。`];
+Nhân vật: ……忘了。`,
+`Nhân vật: 手机的电掉得也太快了。
+Người học: 我的也是。
+Nhân vật: 早上刚充满的。
+Người học: 你是不是一直在看视频？
+Nhân vật: 就看了一会儿。
+Người học: 一会儿是多久？
+Nhân vật: 三个小时吧。
+Người học: 那不怪手机。
+Nhân vật: 行，怪我。`,
+`Nhân vật: 忘了买电影票。
+Người học: 啊？
+Nhân vật: 今天的都卖完了。
+Người học: 那明天呢？
+Nhân vật: 明天我要加班。
+Người học: 周末去？
+Nhân vật: 周末人更多。
+Người học: 看别的也行啊。
+Nhân vật: 不要，我就想看那个。`,
+`Nhân vật: 这双新拖鞋好硬。
+Người học: 网上买的？
+Nhân vật: 嗯，照片看着挺软的。
+Người học: 能换吗？
+Nhân vật: 能，就是太麻烦。
+Người học: 那你打算一直穿着疼？
+Nhân vật: 穿几天可能就好了。
+Người học: 我不信。
+Nhân vật: 试试看嘛。`];
 const FS57=[
-`Hồ sơ: bực, tàu điện giờ cao điểm quá đông, không muốn dậy sớm
-Nhân vật: 早高峰挤得离谱。
+`Nhân vật: 早高峰挤得离谱。
 Người học: 又没挤上去？
 Nhân vật: 上去了，脸贴着门上去的。
 Người học: 哈哈哈。
@@ -90,8 +134,25 @@ Người học: 门口那些人不让一下吗？
 Nhân vật: 让什么呀，一个个跟钉在那儿似的。
 Người học: 要不你早点出门？
 Nhân vật: 起得来我还用挤吗。`,
-`Hồ sơ: buồn cười, bạn gửi đồ ăn vặt quê, vị lạ mà cuốn
-Nhân vật: 朋友从老家给我寄了一包零食。
+`Nhân vật: 刚听到一首老歌，一下子想起高中了。
+Người học: 哪首？
+Nhân vật: 名字死活想不起来。
+Người học: 那你唱两句？
+Nhân vật: 算了吧，我唱歌要命。
+Người học: 歌词总记得吧？
+Nhân vật: 就记得中间“啦啦啦”那段。
+Người học: 这让我怎么猜啊。
+Nhân vật: 所以说嘛，急死我了。`,
+`Nhân vật: 那个帆布包看着挺顺眼的。
+Người học: 买啊。
+Nhân vật: 可评论说容易磨破。
+Người học: 多少钱？
+Nhân vật: 不到五十。
+Nhân vật: 破了就破了呗。
+Người học: 话是这么说……上一个包我也是这么想的。
+Nhân vật: 结果呢？
+Người học: 带子断了，东西撒了一地。`,
+`Nhân vật: 朋友从老家给我寄了一包零食。
 Người học: 好吃吗？
 Nhân vật: 怎么说呢……第一口想扔。
 Người học: 这么夸张？
@@ -99,27 +160,93 @@ Nhân vật: 又咸又辣，还有股怪味。
 Người học: 那你扔了没？
 Nhân vật: 没有，吃着吃着停不下来了。
 Người học: 离谱。
-Nhân vật: 回头分你点，你也受受罪。`];
+Nhân vật: 回头分你点，你也受受罪。`,
+`Nhân vật: 本来今天想去爬山的。
+Người học: 怎么没去？
+Nhân vật: 你看外面，灰蒙蒙的。
+Người học: 阴天不是正好？不晒。
+Nhân vật: 爬到顶上啥也看不见，图什么呀。
+Người học: 图锻炼身体啊。
+Nhân vật: ……你这人真会扫兴。
+Người học: 到底谁扫兴？
+Nhân vật: 行行行，明天再说。`,
+`Nhân vật: 刚才翻旧照片，翻了一个多小时。
+Người học: 看到什么了？
+Nhân vật: 好多事我都忘干净了。
+Người học: 比如呢？
+Nhân vật: 有张我抱着个大西瓜，笑得特傻。
+Người học: 哈哈，发我看看。
+Nhân vật: 不发。
+Nhân vật: 小气。
+Người học: 等我挑一张没那么傻的。`];
+
+/* Mẫu giao dịch / dịch vụ / công việc theo chất đời thực Trung Quốc */
+const FSB12=[
+`Nhân vật: 你好，想喝点什么？
+Người học: 我要一杯咖啡。
+Nhân vật: 热的还是冰的？
+Người học: 热的。要等很久吗？
+Nhân vật: 前面还有两个人，很快。
+Người học: 好，谢谢。
+Nhân vật: 不客气，先坐一会儿吧。`,
+`Nhân vật: 这个苹果多少钱？
+Người học: 五块钱一斤。
+Nhân vật: 有点贵，便宜一点吧？
+Nhân vật: 四块五，这个很甜。
+Người học: 那给我来两斤。
+Nhân vật: 好，一共九块。`];
+const FSB34=[
+`Nhân vật: 不好意思，今天人有点多，您想点点儿什么？
+Người học: 来杯冰美式，少糖。
+Nhân vật: 行，现在前面还有五杯，可能得等几分钟。
+Người học: 没事儿，我不急。
+Nhân vật: 好了叫您，先找个位子坐吧。`,
+`Nhân vật: 您哪儿不舒服？
+Người học: 有点发烧，嗓子也疼。
+Nhân vật: 烧了几天了？
+Người học: 从昨天晚上开始的。
+Nhân vật: 先张嘴我看看，一会儿去拿点药，多喝热水。`];
+const FSB57=[
+`Nhân vật: 那个方案你改完了吗？
+Người học: 改了一大半，还有两个数据得再核对一下。
+Nhân vật: 客户下午三点就要看，来得及不？
+Người học: 放心，两点前肯定发你邮箱。
+Nhân vật: 行，有啥卡住的地方随时喊我。`,
+`Nhân vật: 这件衣服洗了一次就缩水了，能退吗？
+Nhân vật: 您带小票了吗？我帮您查一下记录。
+Người học: 带了，就在这儿。
+Nhân vật: 确实缩了不少，您看是换一件同款还是直接退？
+Người học: 直接退了吧，麻烦了。
+Nhân vật: 好的，我马上给您办。`];
+
+const BIZ_RE=/店|馆|咖啡|茶|餐厅|饭店|医院|医生|护士|药|机场|车站|地铁|出租|司机|酒店|宾馆|银行|超市|商场|市场|学校|老师|教授|面试|公司|老板|同事|经理|客户|服务员|营业员|售货员|导游|警察|房东|快递|外卖|挂号|点菜|结账|买单|退换|预订|问路|quán|cà phê|nhà hàng|nhân viên|bác sĩ|bệnh viện|khách sạn|phỏng vấn|công ty|sếp|mua|bán|trả giá|khám|đặt vé|hỏi đường/i;
 const hs=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0};
-const fsx=(n,seed)=>{const A=[...(n<=2?FS12:n<=4?FS34:FS57)];let r=Math.random;if(seed){let z=hs(seed)||1;r=()=>{z^=z<<13;z^=z>>>17;z^=z<<5;return(z>>>0)/4294967296}}for(let i=A.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[A[i],A[j]]=[A[j],A[i]]}return A.slice(0,2).join('\n---\n')};
-const FSNOTE='(Ví dụ chỉ để lấy GIỌNG và NHỊP: không chép nội dung; từ trong ví dụ có thể cao hơn bậc của bạn, bạn vẫn phải theo hồ sơ bậc ở trên.)';
-const HUMAN=`Cách nói chuyện của người Trung Quốc thật (áp dụng trong giới hạn bậc; ✗ = giọng giáo trình, ✓ = giọng người thật):
-1. Bắt lấy MỘT mẩu lời người học rồi đáp, đừng mở chủ đề mới.
-2. Đón cảm xúc trước, hỏi sau.
-3. Mỗi lượt TỐI ĐA MỘT câu hỏi, không hỏi dồn.
-4. Lược chủ ngữ khi ngữ cảnh đã rõ.
-5. Khen nhẹ hoặc tự nhiên, không sáo rỗng.
-6. Không liệt kê, không đánh số, không emoji, không giải thích ngữ pháp trong vai.`;
-const AIT=`Giọng trợ lý/giáo trình, TUYỆT ĐỐI không dùng: 很高兴和你聊天, 请问……, 我明白了, 非常好/你说得很棒/你很厉害, 接下来我们……/让我们……, 综上所述, 感谢你的分享.`;
+const pickFS=(n,txt,seed)=>{
+ const isBiz=BIZ_RE.test(String(txt||''));
+ const pool=isBiz?(n<=2?FSB12:n<=4?FSB34:FSB57):(n<=2?FS12:n<=4?FS34:FS57);
+ const A=[...pool];let r=Math.random;
+ if(seed){let z=hs(seed)||1;r=()=>{z^=z<<13;z^=z>>>17;z^=z<<5;return(z>>>0)/4294967296}}
+ for(let i=A.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[A[i],A[j]]=[A[j],A[i]]}
+ return A.slice(0,2).join('\n---\n');
+};
+const FSNOTE='(Ví dụ chỉ để lấy GIỌNG và NHỊP khẩu ngữ tự nhiên: không chép nội dung; vẫn phải bám đúng tình huống và bậc HSK hiện tại.)';
+const HUMAN=`Cách nói chuyện của người Trung Quốc thật (áp dụng trong giới hạn bậc; ✗ = giọng máy/giáo trình, ✓ = giọng người thật):
+1. Đáp thẳng vào ý người học vừa nói, đón cảm xúc trước, hỏi sau. ✗很高兴你喜欢水果。你喜欢什么别的食物？ ✓你也喜欢呀？我也爱吃。
+2. Mỗi lượt TỐI ĐA MỘT câu hỏi, không tra hỏi. Độ dài các lượt linh hoạt: lúc chỉ vài chữ, lúc 1–2 câu. ✗我今天早上吃了面包。面包很好吃。你早上吃什么？ ✓今早吃面包，挺香的。你呢？
+3. Lược chủ ngữ khi ngữ cảnh rõ; dùng câu cụt tự nhiên. ✗我觉得这个奶茶味道很甜。 ✓这杯奶茶有点太甜了。
+4. Khen nhẹ hoặc không khen; khen kiểu xã giao giáo trình là cấm kỵ. ✗你说得非常棒！你很厉害！ ✓不错呀 / 是嘛。
+5. Dùng từ đệm (呀、哦、嗯、哎、吧) rải thưa, không dồn nhiều trong một câu, không lặp cách mở đầu của lượt trước.
+6. Người học nói sai hoặc lủng củng: KHÔNG chê bai hay giảng bài. Đoán ý họ và tự nhiên dùng lại câu đúng ngay trong lời đáp (我买一个书 → 哦，你想买一本书？).`;
+const AIT=`Giọng AI/giáo trình TUYỆT ĐỐI CẤM dùng: 很高兴和你聊天, 请问…… (khi không phải dịch vụ trang trọng), 我明白了, 非常好 / 你说得很棒 / 你很厉害 / 你说得很正确, 接下来我们…… / 让我们…… / 我们换一个话题吧, 综上所述 / 一方面……另一方面……, 这是一个很好的问题, 我十分同意你的观点, 感谢你的分享, 你还有别的想法吗？`;
 const BEATS=[
-'Một người nhắc chuyện nhỏ, người kia nhớ tới trải nghiệm tương tự, nói lan ra, không kết luận gì.',
-'Hai người không cùng ý, mỗi người giữ ý mình, không ai thuyết phục được ai.',
-'Lúc đầu một người lơ đãng, đáp nhạt, sau mới nhập chuyện.',
-'Hai người trêu nhau nhẹ nhàng, vui vẻ, rồi tự dừng.',
-'Đang nói thì nhớ ra chuyện nhỏ liên quan, câu chuyện rẽ sang hướng khác.',
-'Có một hiểu nhầm nhỏ, một người giải thích rõ rồi nói tiếp.',
-'Càng nói càng hợp, ngẫu hứng hẹn cùng làm một việc.',
-'Một người than một chuyện phiền, người kia đồng cảm, an ủi đơn giản.'];
+'Hai người trao đổi tự nhiên, đi thẳng vào việc chính rồi giải quyết xong gọn gàng.',
+'Một người nhắc chuyện nhỏ, người kia nhớ tới trải nghiệm tương tự, nói tự nhiên rồi chốt lại.',
+'Hai người có chút khác ý nhẹ, trao đổi qua lại thoải mái rồi thống nhất.',
+'Lúc đầu có chút hiểu nhầm hoặc trục trặc nhỏ, giải thích rõ rồi nói tiếp.',
+'Một người đang phân vân, người kia gợi ý nhẹ nhàng đúng tâm lý.',
+'Một người hỏi thăm hoặc than nhẹ một chuyện phiền, người kia đồng cảm ngắn gọn.',
+'Hai người phát hiện có điểm chung thú vị trong lúc trò chuyện.',
+'Một người hơi vội hoặc bận nhưng vẫn trả lời nhiệt tình, thực tế.'];
 
 const P={
 rfgen:b=>{const L=b.level,len=L<=2?'3-7 chữ':L<=4?'5-11 chữ':L<=6?'7-15 chữ':'9-18 chữ';
@@ -145,15 +272,14 @@ Mỗi câu mới phải TƯƠNG TỰ câu đã sai (cùng cấu trúc, cùng cá
 - "trans": dịch sang tiếng Trung. "q" là câu tiếng Việt; "answer" là câu tiếng Trung đúng; "alts" là cách nói khác cũng đúng.
 Trả về JSON: {"items":[{"type":"order|choice|trans","q":"","parts":[],"options":[],"answer":"","alts":[],"focus":"điểm đang luyện, tiếng Việt dưới 10 chữ","why":"giải thích đáp án, tiếng Việt dưới 20 chữ"}]}`,
 scenario:b=>`Tạo tình huống luyện nói tiếng Trung. Mô tả của người học: "${b.desc}". `+(b.grammar?`Cấu trúc ngữ pháp BẮT BUỘC luyện: "${b.grammar}". `:'')+lv(b.level,1)+' '+lvc(b.level,1)+`
-Hãy NGHĨ TRƯỚC rồi mới viết lời thoại: các trường trong JSON phải xuất hiện đúng thứ tự dưới đây (persona và beats nằm TRƯỚC dialogue).
-Trả về JSON: {"emoji":"1 emoji","title":"tiêu đề tiếng Trung ngắn","titleVi":"nghĩa tiếng Việt","persona":{"mood":"tâm trạng của nhân vật lúc này, tiếng Trung ngắn","smallThing":"một chuyện nhỏ CỤ THỂ vừa xảy ra hoặc nhân vật hay làm, hợp tình huống, tiếng Trung","opinion":"một sở thích hoặc ý kiến nhỏ liên quan tình huống, tiếng Trung","quirk":"MỘT câu cửa miệng nhỏ nằm trong bậc, tiếng Trung","trait":"một nét tính cách, tiếng Trung rất ngắn"},"context":"bối cảnh tiếng Trung 2-3 câu: nhân vật là ai, lý do họ đang nói chuyện với người học","contextVi":"bản dịch tiếng Việt","partner":"tên và vai của nhân vật, ví dụ 小明 · 中国大学生","goals":["3 mục tiêu ngắn bằng tiếng Trung"],"grammar":[{"pattern":"công thức cấu trúc","meaning":"giải thích tiếng Việt ngắn","example":"ví dụ tiếng Trung","exampleVi":"bản dịch"}],"beats":["đúng 9 ý định ngắn bằng tiếng Việt, mỗi ý là việc của một lượt thoại"],"dialogue":[{"role":"npc","zh":"","pinyin":"","vi":"","hl":""}]}
-"dialogue" gồm ĐÚNG 9 lượt xen kẽ: npc, me, npc, me, npc, me, npc, me, npc (npc mở đầu và kết thúc; me là người học). Diễn biến của bài này (điều chỉnh cho hợp tình huống; tự lập "beats" theo diễn biến đó):
+Trả về JSON đúng thứ tự trường: {"emoji":"1 emoji","title":"tiêu đề tiếng Trung ngắn","titleVi":"nghĩa tiếng Việt","context":"bối cảnh tiếng Trung 2-3 câu: nhân vật là ai, hai người đang ở đâu và cần làm gì","contextVi":"bản dịch tiếng Việt","partner":"tên và vai của nhân vật, ví dụ 小明 · 咖啡店员","goals":["3 mục tiêu giao tiếp ngắn bằng tiếng Trung"],"grammar":[{"pattern":"công thức cấu trúc","meaning":"giải thích tiếng Việt ngắn","example":"ví dụ tiếng Trung","exampleVi":"bản dịch"}],"beats":["đúng 9 ý định ngắn bằng tiếng Việt, mỗi ý là việc của một lượt thoại"],"dialogue":[{"role":"npc","zh":"","pinyin":"","vi":"","hl":""}]}
+"dialogue" gồm ĐÚNG 9 lượt xen kẽ: npc, me, npc, me, npc, me, npc, me, npc (npc mở đầu và kết thúc; me là người học). Gợi ý diễn biến (điều chỉnh lại nếu tình huống là giao dịch/dịch vụ cho thật đời thực):
 ${BEATS[Math.floor(Math.random()*BEATS.length)]}
-Lời thoại phải giống người thật nói chuyện, không giống bài đọc giáo trình. Ai được hỏi thì lượt sau phải đáp đúng câu hỏi đó. Giữ đúng vai. CẢ lượt npc lẫn lượt me đều phải nằm trong vốn từ và ngữ pháp của bậc, không dùng từ vượt bậc.
+Lời thoại phải giống người Trung Quốc thật nói chuyện hàng ngày như Doubao, không giống bài đọc giáo trình. Ai được hỏi thì lượt sau phải đáp đúng câu hỏi đó. Giữ đúng vai. Ít nhất 2 lượt npc chỉ có vài chữ ngắn gọn. Không kết bài bằng câu đúc kết đạo lý. CẢ lượt npc lẫn lượt me đều phải nằm trong vốn từ và ngữ pháp của bậc ${b.level} (được dùng vài từ đệm cảm thán siêu ngắn cho tự nhiên). Lượt me là câu người học bình thường sẽ nói, không khen xã giao.
 ${HUMAN}
 ${AIT}
-Ví dụ giọng tự nhiên:
-${fsx(b.level)}
+Ví dụ giọng tự nhiên phù hợp với loại tình huống này (CHỈ lấy giọng và nhịp, không chép nội dung):
+${pickFS(b.level,b.desc+' '+b.grammar)}
 ${FSNOTE}
 `+(b.grammar?'ÍT NHẤT 2 lượt "me" dùng đúng cấu trúc cần luyện, ở chỗ người thật sẽ tự nhiên nói vậy; các lượt "me" còn lại nói bình thường. Lượt npc khéo gợi ra cơ hội dùng cấu trúc đó. Trường "hl" của lượt me CÓ dùng cấu trúc là cụm chữ Trung trong zh thể hiện cấu trúc (chép nguyên văn từ zh); mọi lượt khác để "hl" rỗng.':'Không có cấu trúc yêu cầu: "grammar" là [] và "hl" để rỗng.'),
 ask:b=>`Bạn là giáo viên tiếng Trung thân thiện. Người học (${lv(b.level)}) hỏi về bài hội thoại sau.
@@ -164,6 +290,13 @@ Các hỏi đáp trước: ${JSON.stringify(b.qa)}
 Câu hỏi của người học: "${b.question}"
 Trả lời bằng tiếng Việt, ngắn gọn dễ hiểu (khoảng 150 từ), nêu chữ Trung kèm Pinyin cho từ hoặc cấu trúc được nhắc, kèm 1-2 ví dụ ngắn có dịch. Dùng **in đậm** cho từ khóa và xuống dòng để dễ đọc. Nếu câu hỏi không liên quan tiếng Trung, nhẹ nhàng đưa người học về bài.
 Trả về JSON: {"answer":"nội dung trả lời"}`,
+live_meta:b=>{const n=b.level,hp=LVP[Math.min(Math.max(n,1),7)];
+ const gramList=(b.grammarList&&b.grammarList.length)?b.grammarList.map(g=>`${g.pattern}${g.meaning?' ('+g.meaning+')':''}`).join('; '):(b.focus||'');
+ return `Bối cảnh: ${b.context||'giao tiếp đời thường'}. Nhân vật ${b.partner||'người đối thoại'} vừa nói câu tiếng Trung: "${b.zh}".
+Lịch sử trước đó (role "me" là người học): ${JSON.stringify((b.history||[]).slice(-6))}
+Trình độ người học: HSK 3.0 bậc ${n} (vốn từ: ${hp.v}; ngữ pháp được dùng: ${hp.ok}; TUYỆT ĐỐI KHÔNG dùng: ${hp.no}).
+`+(gramList?`Cấu trúc BẮT BUỘC ưu tiên sử dụng: ${gramList}. Trong 3 câu gợi ý ("suggestions"), ít nhất 1–2 câu PHẢI áp dụng tự nhiên cấu trúc này (giữ từ vựng trong phạm vi bậc ${n}).\n`:'')+`Trả về JSON:
+{"pinyin":"phiên âm Pinyin có dấu thanh chuẩn của câu nhân vật vừa nói","vi":"bản dịch tiếng Việt tự nhiên sát ngữ cảnh","suggestions":["3 câu tiếng Trung ngắn (chữ giản thể) người học có thể đáp lại ngay, khẩu ngữ tự nhiên đúng bậc HSK ${n}, mỗi câu một hướng phản ứng khác nhau"]}`;},
 feedback:b=>`Nhận xét bằng tiếng Việt buổi hội thoại tiếng Trung sau của người học (${lv(b.level)}):
 `+(b.context?`Bối cảnh tình huống: ${b.context}\n`:'')+`Lịch sử hội thoại: ${JSON.stringify(b.history)}
 `+(b.focus?`Cấu trúc bắt buộc phải sử dụng trong bài: ${b.focus}. Thêm trường "grammar" nhận xét người học đã dùng cấu trúc này đúng/sai thế nào và mấy lần. `:'')+`${ERR}
@@ -336,52 +469,47 @@ async function gem(prompt,models=MODELS,maxTok=0,extra=[],opt={}){
  throw new Error(/50\d|kịp/.test(last)?'Gemini đang quá tải hoặc chậm, thử lại sau ít phút. ('+last.slice(0,120)+')':last);
 }
 
-/* ===== HỘI THOẠI TRỰC TIẾP (code mới) ===== */
-const HSK_LIVE={
- 1:{len:'1 câu rất ngắn (4–12 chữ Hán)',vocab:'~500 từ cơ bản nhất (đại từ, số đếm, thời gian, gia đình, ăn uống, mua bán đơn giản)',use:'câu đơn với 是, 有, 在, 想, 要, 喜欢, 会, 能, 吗, 呢, 很, 不, 没, 也, 都, 和, 了 đơn giản, đại từ nghi vấn 什么/几/哪儿/谁/怎么/多少钱',ban:'把, 被, 比, 虽然…但是, 因为…所以, 如果…就, 连…都, bổ ngữ phức tạp, thành ngữ, từ Hán Việt trang trọng'},
- 2:{len:'1–2 câu ngắn (6–18 chữ Hán)',vocab:'~1.270 từ sinh hoạt hằng ngày, đi lại, mua sắm, thời tiết, học tập, công việc cơ bản',use:'thêm 在/正在, 过, 可以/应该, 比 đơn giản, 因为…所以, 太…了, 有点儿, 一点儿, 吧/啊, bổ ngữ kết quả đơn giản (吃完, 看到), 得 đơn giản',ban:'把, 被, 连…都, câu đa mệnh đề lồng nhau, thành ngữ, từ sách vở'},
- 3:{len:'1–2 câu vừa (8–26 chữ Hán)',vocab:'~2.250 từ đời sống đầy đủ, du lịch, khám bệnh, công việc, kế hoạch, cảm xúc',use:'thêm 把/被 đơn giản, 虽然…但是, 如果…就, 一边…一边, 越来越, 比较, 觉得, 听说, 着, bổ ngữ xu hướng/khả năng thông dụng (听不懂, 出去), 先…再…, 只要…就',ban:'từ văn viết trang trọng, thành ngữ hiếm, câu nghị luận phức tạp'},
- 4:{len:'1–2 câu tự nhiên (10–32 chữ Hán)',vocab:'~3.250 từ công việc, học tập, xã hội, kinh nghiệm, ý kiến cá nhân',use:'thêm 连…都, 不但…而且, 既然…就, 除非, 否则, 难怪, 幸亏, 原来, 竟然, 本来, 反正, 对…来说',ban:'từ báo chí/học thuật hiếm, thành ngữ cổ khó hiểu'},
- 5:{len:'1–3 câu tự nhiên (12–40 chữ Hán)',vocab:'~4.300 từ xã hội, văn hóa, công nghệ, tâm lý, đời sống',use:'thêm 何况, 与其…不如, 反而, 毕竟, 倒是, 未必, 以免, 无论…都, 尽管…还是, quán ngữ và thành ngữ thông dụng vừa phải',ban:'văn phong diễn thuyết cứng nhắc, từ chuyên ngành quá sâu'},
- 6:{len:'1–3 câu mạch lạc (15–50 chữ Hán)',vocab:'~5.450 từ hầu hết đề tài đời thường và xã hội',use:'ngữ pháp đầy đủ, câu phức tự nhiên, thành ngữ và khẩu ngữ đời thường',ban:'văn phong sách vở khô cứng'},
- 7:{len:'tự nhiên như người bản xứ, ngắn dài linh hoạt',vocab:'vốn từ rộng HSK 7–9',use:'tự do dùng thành ngữ, ngữ khí, ẩn ý, khẩu ngữ đúng bối cảnh',ban:'giọng sách giáo khoa hoặc trợ lý AI'}
-};
+/* ===== HỘI THOẠI TRỰC TIẾP (code mới - 2 tầng, chuẩn Doubao + HSK + cấu trúc) ===== */
 const LIVE_MODELS=[...new Set([(process.env.GEMINI_LIVE_MODEL||'').trim()||DIALOG_MODEL,...(process.env.GEMINI_LIVE_FALLBACK||'').split(',').map(x=>x.trim()).filter(Boolean),CHAT_MODEL,...MODELS])];
 const LIVE_THINK=new Map(),LIVE_TV=[{thinkingLevel:'minimal'},{thinkingBudget:0},{thinkingLevel:'low'},null];
 const HAN=/[\u4e00-\u9fff]/;
-const LIVE_SCHEMA={type:'OBJECT',properties:{reply:PS,pinyin:PS,vi:PS,suggestions:{type:'ARRAY',maxItems:3,items:PS}},required:['reply','pinyin','vi','suggestions'],propertyOrdering:['reply','pinyin','vi','suggestions']};
-const LIVE_VOICE_SCHEMA={type:'OBJECT',properties:{heard:{type:'BOOLEAN'},said:PS,reply:PS,pinyin:PS,vi:PS,suggestions:{type:'ARRAY',maxItems:3,items:PS}},required:['heard','said','reply','pinyin','vi','suggestions'],propertyOrdering:['heard','said','reply','pinyin','vi','suggestions']};
+const LABEL=/^\s*(?:Nhân vật|Người học|AI|Bot|NPC|Assistant|Model|对方|助手|角色|服务员|老板|店员|同事|朋友|医生|老师|客人|顾客|司机|经理|警察|店主|学生)\s*[:：]\s*/i;
+const cleanLive=s=>String(s||'').replace(/```[a-z]*/gi,'').replace(/[（(][^）)]*[）)]/g,'').replace(LABEL,'').replace(/\s*\n+\s*/g,' ').replace(/^["“”「『\s]+|["“”」』\s]+$/g,'').trim().slice(0,350);
+const LIVE_META_SCHEMA={type:'OBJECT',properties:{pinyin:PS,vi:PS,suggestions:{type:'ARRAY',maxItems:3,items:PS}},required:['pinyin','vi','suggestions'],propertyOrdering:['pinyin','vi','suggestions']};
+const LIVE_VOICE_SCHEMA={type:'OBJECT',properties:{heard:{type:'BOOLEAN'},said:PS,reply:PS},required:['heard','said','reply'],propertyOrdering:['heard','said','reply']};
 const liveAbortSig=(ms,s)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);tm.unref&&tm.unref();c.signal.addEventListener('abort',()=>clearTimeout(tm),{once:true});if(s){if(s.aborted)c.abort();else s.addEventListener('abort',()=>c.abort(),{once:true})}return c.signal};
 
 function livePrompt(b,isVoice){
- const n=Math.min(9,Math.max(1,+b.level||2)),hp=HSK_LIVE[Math.min(n,7)],h=b.history||[];
+ const n=Math.min(9,Math.max(1,+b.level||2)),h=b.history||[];
  const gramList=(b.grammarList&&b.grammarList.length)?b.grammarList.map(g=>`${g.pattern}${g.meaning?' ('+g.meaning+')':''}`).join('; '):(b.focus||'');
  const goals=(b.goals&&b.goals.length)?b.goals.join(' | '):'';
+ const lastNpc=[...h].reverse().find(x=>x.role!=='me'),askedPrev=lastNpc&&/[？?]/.test(lastNpc.zh);
  const opening=(!h.length&&!isVoice);
  const turnRule=opening
-  ?'LƯỢT MỞ ĐẦU (AI nói trước): Hãy trực tiếp mở lời đúng với vai trò và bối cảnh tình huống như ngoài đời thật, dẫn người học vào đúng việc cần trao đổi (gợi ý hoặc hỏi 1 câu tự nhiên để người học dễ đáp). Không chào hỏi kiểu trợ lý AI.'
+  ?'LƯỢT MỞ ĐẦU (AI nói trước): Mở lời trực tiếp vào đúng tình huống như ngoài đời thật (một câu tự nhiên đúng vai, có thể kèm 1 câu hỏi ngắn hoặc lời mời để người học đáp). Không chào hỏi kiểu dịch vụ máy móc.'
   :(h.length===0&&isVoice
-   ?'LƯỢT ĐẦU TIÊN (Người học nói trước): Người học vừa tự bắt đầu câu chuyện. Hãy nghe kỹ câu mở đầu của họ, đáp lại đúng vai và đúng tình huống.'
-   :'LƯỢT TIẾP THEO: Đáp lại đúng trọng tâm câu người học vừa nói, đồng thời đẩy câu chuyện tiến thêm theo đúng bối cảnh và mục tiêu tình huống. Mỗi lượt hỏi tối đa 1 câu.');
+   ?'LƯỢT ĐẦU (Người học nói trước): Người học vừa mở lời. Hãy đáp lại tự nhiên đúng vai và đúng tình huống.'
+   :'LƯỢT TIẾP THEO: Bắt lấy ý chính trong câu vừa nói của người học rồi đáp lại tự nhiên, đẩy tình huống tiến thêm một bước. '+(askedPrev?'Lượt trước bạn vừa hỏi rồi, lượt này ưu tiên phản ứng/bổ sung ý thực tế, chỉ hỏi tiếp nếu thật cần.':'Có thể hỏi tối đa MỘT câu ngắn nếu tự nhiên.'));
  const gramRule=gramList
-  ?`CẤU TRÚC NGỮ PHÁP BẮT BUỘC SỬ DỤNG: ${gramList}.
-- Hãy khéo léo tạo ngữ cảnh / đặt câu hỏi dẫn dắt để người học PHẢI hoặc CÓ DỊP dùng các cấu trúc này khi trả lời.
-- Bản thân bạn cũng sử dụng tự nhiên cấu trúc này khi phù hợp (nhưng từ vựng đi kèm vẫn phải giữ đúng bậc HSK ${n}).
-- Trong 3 câu gợi ý trả lời ("suggestions"), ít nhất 1–2 câu PHẢI áp dụng đúng cấu trúc trên.`
-  :`CẤU TRÚC THEO BẬC HSK ${n}: Trong lời đáp và "suggestions", hãy sử dụng tự nhiên các mẫu câu đặc trưng của bậc HSK ${n} (${hp.use}) để người học nghe và bắt chước.`;
+  ?`CẤU TRÚC BẮT BUỘC SỬ DỤNG: ${gramList}.
+- Khéo léo dẫn dắt ngữ cảnh hoặc đặt câu hỏi để người học có dịp tự nhiên dùng cấu trúc này.
+- Cứ khoảng 2–3 lượt, chính bạn dùng tự nhiên 1 câu chứa cấu trúc này (nếu hợp bối cảnh; giữ các từ vựng khác trong phạm vi bậc HSK ${n}).`
+  :`CẤU TRÚC BẬC HSK ${n}: Sử dụng tự nhiên các mẫu câu quen thuộc trong mục "Ngữ pháp được dùng" của bậc ${n} (không ép gượng).`;
 
  return {
   isVoice,
   system:[
-   `Bạn đang nhập vai giao tiếp trực tiếp tiếng Trung với người học. Nhân vật của bạn: ${b.partner||'người đối thoại bản xứ'}.`,
-   `TÌNH HUỐNG BẮT BUỘC BÁM SÁT:\n- Bối cảnh: ${b.context||'hội thoại đời thường'}\n${goals?`- Mục tiêu giao tiếp: ${goals}\n`:''}Luôn giữ đúng vai, chỉ nói chuyện xoay quanh tình huống này, KHÔNG tự bịa chuyện ngoài lề hoặc lạc sang chủ đề khác.`,
-   `QUY CHUẨN TỪ VỰNG & NGỮ PHÁP HSK 3.0 BẬC ${n} (BẮT BUỘC TUÂN THỦ):\n- Độ dài mỗi lượt: ${hp.len}.\n- Vốn từ được phép: ${hp.vocab}.\n- Ngữ pháp được phép: ${hp.use}.\n- TUYỆT ĐỐI KHÔNG dùng: ${hp.ban}.\nMọi chữ Hán trong "reply" và "suggestions" đều phải nằm trong phạm vi bậc ${n}. Chữ giản thể.`,
+   `Bạn đang nhập vai giao tiếp trực tiếp tiếng Trung với người học. Bạn là ${b.partner||'người đối thoại bản xứ'}, một NGƯỜI THẬT đang nói chuyện ngoài đời, không phải trợ lý hay giáo viên.`,
+   `TÌNH HUỐNG PHẢI BÁM SÁT (tuyệt đối không lạc đề hay bịa chuyện ngoài lề):\n- Bối cảnh: ${b.context||'hội thoại đời thường'}\n${goals?`- Mục tiêu giao tiếp: ${goals}\n`:''}Luôn nói chuyện xoay quanh đúng tình huống và vai diễn này.`,
+   lv(n,1)+'\n'+lvc(n,1),
    gramRule,
+   HUMAN,
+   AIT,
+   `Ví dụ giọng hội thoại đời thường kiểu Doubao phù hợp với loại tình huống này:\n${pickFS(n,(b.partner||'')+' '+(b.context||''),b.partner+'|'+b.context)}\n${FSNOTE}`,
    turnRule,
-   `NGUYÊN TẮC TỰ NHIÊN & SỬA NGẦM:\n- Nói tự nhiên như người thật trong tình huống, không lên lớp giảng bài, không khen sáo rỗng ("你说得很棒", "很高兴和你聊天").\n- Nếu người học nói sai ngữ pháp hoặc từ vựng, không chê bai hay giải thích; hãy hiểu đúng ý họ và dùng cách nói chuẩn một cách tự nhiên ngay trong câu đáp lại.\n- "reply" chỉ viết lời thoại nhân vật bằng chữ Hán giản thể (không tên nhân vật, không mô tả hành động trong ngoặc, không emoji).`,
    isVoice
-    ?`ĐỊNH DẠNG TRẢ VỀ JSON: {"heard":true|false,"said":"chép ĐÚNG NGUYÊN VĂN lời người học nói bằng chữ Hán giản thể, KHÔNG tự sửa lỗi của người học","reply":"câu đáp của nhân vật","pinyin":"pinyin có dấu thanh của reply","vi":"bản dịch tiếng Việt sát nghĩa của reply","suggestions":["3 câu tiếng Trung ngắn đúng HSK ${n} gợi ý cho người học đáp tiếp"]}. Nếu không nghe thấy tiếng nói, quá ồn hoặc không rõ: heard=false và các chuỗi để rỗng, suggestions=[].`
-    :`ĐỊNH DẠNG TRẢ VỀ JSON: {"reply":"câu đáp của nhân vật bằng chữ Hán giản thể","pinyin":"pinyin có dấu thanh của reply","vi":"bản dịch tiếng Việt sát nghĩa của reply","suggestions":["3 câu tiếng Trung ngắn đúng HSK ${n} gợi ý cho người học đáp tiếp"]}.`
+    ?'LƯỢT NÓI BẰNG MICRO: Lượt cuối của người học là file ghi âm đính kèm. Trả về JSON {"heard":true|false,"said":"...","reply":"..."}.\n- "said": chép ĐÚNG NGUYÊN VĂN tiếng Trung giản thể lời người học nói (tuyệt đối KHÔNG sửa lỗi ngữ pháp hay thay từ của họ; được thêm dấu câu).\n- "reply": câu thoại đáp lại của nhân vật bằng chữ Hán giản thể thuần túy theo đúng tất cả quy tắc trên (không tên vai, không ngoặc hành động, không emoji, không pinyin, không dịch).\n- Nếu im lặng, quá ồn hoặc không nghe rõ: heard=false, said và reply để rỗng.'
+    :'ĐẦU RA: Chỉ viết ĐÚNG lời thoại nhân vật bằng chữ Hán giản thể trên một dòng tự nhiên (không tên nhân vật đứng đầu, không mô tả hành động trong ngoặc, không emoji, không pinyin, không dịch tiếng Việt, không JSON).'
   ].join('\n\n')
  };
 }
@@ -395,48 +523,41 @@ function liveContents(b,audio){
   else C.push({role,parts:[{text:t}]});
  }
  if(audio){
-  const parts=[{inlineData:audio.inlineData},{text:'(Đây là lượt nói mới nhất của người học qua micro. Hãy chép nguyên văn vào "said" và trả lời nhân vật vào "reply".)'}];
+  const parts=[{inlineData:audio.inlineData},{text:'(Lượt này của người học là bản ghi âm ở trên. Hãy nghe rồi xuất JSON {"heard","said","reply"}.)'}];
   if(C.length&&C[C.length-1].role==='user')C[C.length-1].parts.push(...parts);
   else C.push({role:'user',parts});
-  if(C[0].role!=='user')C.unshift({role:'user',parts:[{text:'[Bắt đầu tình huống]'}]});
+  if(C[0].role!=='user')C.unshift({role:'user',parts:[{text:'(对话开始)'}]});
   return C;
  }
- if(!C.length)return [{role:'user',parts:[{text:'[Hãy mở đầu cuộc hội thoại đúng với vai trò và tình huống đã cho]'}]}];
- if(C[0].role!=='user')C.unshift({role:'user',parts:[{text:'[Bắt đầu tình huống]'}]});
- if(C[C.length-1].role==='model')C.push({role:'user',parts:[{text:'[Hãy tiếp tục lời nhân vật]'}]});
+ if(!C.length)return [{role:'user',parts:[{text:'(对话开始)'}]}];
+ if(C[0].role!=='user')C.unshift({role:'user',parts:[{text:'(对话开始)'}]});
+ if(C[C.length-1].role==='model')C.push({role:'user',parts:[{text:'(继续)'}]});
  return C;
 }
 
 async function liveGem(rq,contents,sig){
  const t0=Date.now();let last='',quota=false;
- const schema=rq.isVoice?LIVE_VOICE_SCHEMA:LIVE_SCHEMA;
  for(let mi=0;mi<LIVE_MODELS.length;mi++){
   const model=LIVE_MODELS[mi];let over=false,swaps=0;
   for(let t=0;t<4;t++){
    const left=38000-(Date.now()-t0);if(left<3000)break;
    const key=pickKey(),vi=LIVE_THINK.get(model)??0;
-   const body=JSON.stringify({
-    systemInstruction:{parts:[{text:rq.system}]},
-    contents,
-    generationConfig:{temperature:0.75,topP:0.95,maxOutputTokens:1000,responseMimeType:'application/json',responseSchema:schema,...(LIVE_TV[vi]?{thinkingConfig:LIVE_TV[vi]}:{})}
-   });
+   const cfg={temperature:rq.isVoice?0.85:0.92,topP:0.95,maxOutputTokens:rq.isVoice?500:260,...(rq.isVoice?{responseMimeType:'application/json',responseSchema:LIVE_VOICE_SCHEMA}:{}),...(LIVE_TV[vi]?{thinkingConfig:LIVE_TV[vi]}:{})};
    let r;
-   try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:liveAbortSig(Math.min((mi?11000:16000)+(rq.isVoice?3000:0),left),sig),headers:{'Content-Type':'application/json','x-goog-api-key':key},body})}
+   try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:liveAbortSig(Math.min((mi?11000:15000)+(rq.isVoice?3000:0),left),sig),headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({systemInstruction:{parts:[{text:rq.system}]},contents,generationConfig:cfg})})}
    catch{if(sig&&sig.aborted)throw Object.assign(new Error('Khách đã đóng kết nối'),{code:499});last=`Model ${model} phản hồi chậm.`;break}
    if(r.ok){
     const j=await r.json(),raw=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
-    let o=null;try{o=JSON.parse(raw.replace(/```json|```/g,'').trim())}catch{}
-    if(!o||typeof o!=='object'){last=`Model ${model} trả JSON lỗi.`;break}
     if(rq.isVoice){
+     let o=null;try{o=JSON.parse(raw.replace(/```json|```/g,'').trim())}catch{}
+     if(!o||typeof o!=='object'){last=`Model ${model} trả JSON lỗi.`;break}
      const said=o.heard===true?String(o.said||'').trim().slice(0,300):'';
-     if(o.heard===false||!said)return{heard:false,said:'',reply:'',pinyin:'',vi:'',suggestions:[],model,ms:Date.now()-t0};
-     const reply=String(o.reply||'').trim().slice(0,350);
-     return{heard:true,said,reply:HAN.test(reply)?reply:'',pinyin:String(o.pinyin||'').trim().slice(0,450),vi:String(o.vi||'').trim().slice(0,450),suggestions:(Array.isArray(o.suggestions)?o.suggestions:[]).slice(0,3).map(s=>String(s||'').trim().slice(0,120)).filter(Boolean),model,ms:Date.now()-t0};
+     if(o.heard===false||!said)return{heard:false,said:'',reply:'',model,ms:Date.now()-t0};
+     const reply=cleanLive(o.reply);
+     return{heard:true,said,reply:HAN.test(reply)?reply:'',model,ms:Date.now()-t0};
     }
-    const reply=String(o.reply||'').trim().slice(0,350);
-    if(reply&&HAN.test(reply)){
-     return{reply,pinyin:String(o.pinyin||'').trim().slice(0,450),vi:String(o.vi||'').trim().slice(0,450),suggestions:(Array.isArray(o.suggestions)?o.suggestions:[]).slice(0,3).map(s=>String(s||'').trim().slice(0,120)).filter(Boolean),model,ms:Date.now()-t0};
-    }
+    const reply=cleanLive(raw);
+    if(reply&&HAN.test(reply))return{reply,model,ms:Date.now()-t0};
     last=`Model ${model} trả câu rỗng hoặc không có chữ Hán.`;break;
    }
    let m='';try{m=(await r.json()).error?.message||''}catch{}
@@ -541,7 +662,7 @@ http.createServer((req,res)=>{
     b.question=String(b.question||'').slice(0,500);b.line=String(b.line||'').slice(0,200);b.context=String(b.context||'').slice(0,700);b.lines=(Array.isArray(b.lines)?b.lines:[]).slice(0,40).map(x=>String(x).slice(0,120));b.qa=(Array.isArray(b.qa)?b.qa:[]).slice(-6).map(x=>({q:String((x&&x.q)||'').slice(0,300),a:String((x&&x.a)||'').slice(0,400)}));b.grammar=String(b.grammar||'').slice(0,300);b.focus=String(b.focus||'').slice(0,300);
     b.goals=(Array.isArray(b.goals)?b.goals:[]).slice(0,5).map(x=>String(x||'').slice(0,150)).filter(Boolean);
     b.grammarList=(Array.isArray(b.grammarList)?b.grammarList:[]).slice(0,6).map(g=>({pattern:String((g&&g.pattern)||'').slice(0,120),meaning:String((g&&g.meaning)||'').slice(0,160)})).filter(g=>g.pattern);
-    b.level=Math.min(9,Math.max(1,+b.level||2));b.desc=String(b.desc||'').slice(0,1500);b.partner=String(b.partner||'').slice(0,100);b.zh=String(b.zh||'').slice(0,300);
+    b.level=Math.min(9,Math.max(1,+b.level||2));b.desc=String(b.desc||'').slice(0,1500);b.partner=String(b.partner||'').slice(0,100);b.zh=String(b.zh||'').slice(0,350);
     b.topic=String(b.topic||'').slice(0,100);b.text=String(b.text||'').slice(0,600);b.words=(Array.isArray(b.words)?b.words:[]).slice(0,5).map(x=>String(x).slice(0,20));b.prev=(Array.isArray(b.prev)?b.prev:[]).slice(-30).map(x=>String(x).slice(0,20));b.sentences=(Array.isArray(b.sentences)?b.sentences:[]).slice(0,5).map(x=>String(x||'').slice(0,200));while(b.sentences.length<5)b.sentences.push('');b.seed=THEMES[Math.floor(Math.random()*THEMES.length)];
     b.ans=(Array.isArray(b.ans)?b.ans:[]).slice(0,4).map(x=>({q:String((x&&x.q)||'').slice(0,200),a:String((x&&x.a)||'').slice(0,500)}));b.talk={q:String((b.talk&&b.talk.q)||'').slice(0,300),a:String((b.talk&&b.talk.a)||'').slice(0,1200)};b.theme=pickTheme(b.level,b.prev);b.note=String(b.note||'').slice(0,1500);
     b.first=b.first==='me'?'me':'ai';b.kind=b.kind==='qa'?'qa':'tr';b.themes=(Array.isArray(b.themes)?b.themes:[]).slice(0,2).map(x=>String(x).slice(0,80));
@@ -551,9 +672,10 @@ http.createServer((req,res)=>{
      if(b.first==='me'&&!b.history.length)return send(400,{error:'Bạn chọn nói trước: hãy nhập hoặc nói câu mở đầu rồi AI mới đáp.'});
      const ac=new AbortController();res.on('close',()=>{if(!res.writableEnded)ac.abort()});
      const r=await liveGem(livePrompt(b,false),liveContents(b),ac.signal);
-     return send(200,{reply:r.reply,pinyin:r.pinyin,vi:r.vi,suggestions:r.suggestions,model:r.model,ms:r.ms});
+     return send(200,{reply:r.reply,model:r.model,ms:r.ms});
     }
     const T=b.task;
+    if(T==='live_meta'&&!b.zh.trim())return send(400,{error:'Thiếu câu thoại'});
     if(T==='picfb'&&!b.text.trim())return send(400,{error:'Hãy miêu tả bức tranh trước.'});
     if(T==='wordscheck'&&(b.words.length<5||!b.sentences.some(x=>x.trim())))return send(400,{error:'Hãy đặt ít nhất một câu.'});
     if(T==='testcheck'&&!b.ans.some(x=>x.a.trim())&&!b.talk.a.trim())return send(400,{error:'Hãy trả lời ít nhất một phần.'});
@@ -567,18 +689,18 @@ http.createServer((req,res)=>{
     if(T==='live_voice'){
      const ac=new AbortController();res.on('close',()=>{if(!res.writableEnded)ac.abort()});
      const r=await liveGem(livePrompt(b,true),liveContents(b,imgs[0]),ac.signal);
-     return send(200,r.heard===false?{heard:false,said:'',reply:'',pinyin:'',vi:'',suggestions:[],ms:r.ms}:{heard:true,said:r.said,reply:r.reply,pinyin:r.pinyin,vi:r.vi,suggestions:r.suggestions,model:r.model,ms:r.ms});
+     return send(200,r.heard===false?{heard:false,said:'',reply:'',ms:r.ms}:{heard:true,said:r.said,reply:r.reply,model:r.model,ms:r.ms});
     }
     if(T==='pronfb')return send(200,await pronGem(b,imgs[0]));
     if(T==='rfaudio')return send(200,await rfHear(b,imgs[0]));
     if(T==='stt')return send(200,await sttGem(imgs[0]));
-    const out=await gem(P[T](b),T==='pronfb'?AM:T==='words'||T==='rfgen'||T==='rfcheck'?CHATM:T==='rfmark'||T==='rfsum'||T==='rfdrill'?FBM:T==='feedback'||T==='picfb'||T==='wordscheck'||T==='testcheck'||T==='structcheck'?FBM:T==='scenario'?SCM:MODELS,{feedback:1200,picfb:2000,pronfb:3000,wordscheck:1200,words:400,testgen:1800,testcheck:2600,structgen:800,structcheck:2000,rfgen:4000,rfcheck:700,rfmark:3500,rfsum:3500,rfdrill:4000}[T]||0,imgs,T==='pronfb'?{schema:PRON_SCHEMA,temp:0.2,timeout:40000,total:60000}:T==='rfcheck'?{temp:0.1,timeout:9000,total:16000}:T==='rfmark'?{temp:0.1,timeout:30000}:T==='rfsum'||T==='rfdrill'?{temp:0.5,timeout:35000,total:65000}:T==='scenario'?{temp:1,tl:(process.env.GEMINI_SCENARIO_THINKING||'high').trim().toLowerCase(),timeout:55000,total:70000}:{});
+    const out=await gem(P[T](b),T==='pronfb'?AM:T==='live_meta'||T==='words'||T==='rfgen'||T==='rfcheck'?CHATM:T==='rfmark'||T==='rfsum'||T==='rfdrill'?FBM:T==='feedback'||T==='picfb'||T==='wordscheck'||T==='testcheck'||T==='structcheck'?FBM:T==='scenario'?SCM:MODELS,{live_meta:700,feedback:1200,picfb:2000,pronfb:3000,wordscheck:1200,words:400,testgen:1800,testcheck:2600,structgen:800,structcheck:2000,rfgen:4000,rfcheck:700,rfmark:3500,rfsum:3500,rfdrill:4000}[T]||0,imgs,T==='pronfb'?{schema:PRON_SCHEMA,temp:0.2,timeout:40000,total:60000}:T==='live_meta'?{schema:LIVE_META_SCHEMA,temp:0.4,tl:'minimal',timeout:15000,total:22000}:T==='rfcheck'?{temp:0.1,timeout:9000,total:16000}:T==='rfmark'?{temp:0.1,timeout:30000}:T==='rfsum'||T==='rfdrill'?{temp:0.5,timeout:35000,total:65000}:T==='scenario'?{temp:1,tl:(process.env.GEMINI_SCENARIO_THINKING||'high').trim().toLowerCase(),timeout:55000,total:70000}:{});
     if(T.startsWith('rf'))rfFix(T,out,b);
     if(T==='pronfb'&&(typeof out.heard!=='string'||typeof out.score!=='number'))throw new Error('AI chấm phát âm chưa đúng định dạng, thử lại.');
     if(T==='words'){if(!Array.isArray(out.words)||out.words.length<5||out.words.some(w=>!w||!w.zh))throw new Error('AI chọn từ chưa đúng định dạng, thử lại.');out.words=out.words.slice(0,5)}
     if(T==='testgen'){const p1=out&&out.part1,ok=p1&&Array.isArray(p1.items)&&p1.items.length&&p1.items.every(x=>x&&x.zh)&&Array.isArray(out.part2)&&out.part2.length&&out.part2.every(x=>x&&x.zh)&&out.part3&&out.part3.zh;if(!ok)throw new Error('AI soạn đề chưa đúng định dạng, thử lại.');p1.mode=b.level>=5?'read':'repeat';p1.items=p1.items.slice(0,5);out.part2=out.part2.slice(0,4);out.theme=b.theme}
     if(T==='structgen'){const ok=out&&Array.isArray(out.items)&&out.items.length&&out.items.every(x=>x&&x.vi);if(!ok)throw new Error('AI chưa ra đúng định dạng câu, thử lại.');out.items=out.items.slice(0,3).map(x=>({vi:String(x.vi).slice(0,200),hint:String(x.hint||'').slice(0,120)}))}
-    if(b.task==='scenario'){if(Array.isArray(out.dialogue)){const D=out.dialogue,R=x=>x&&x.role;while(D.length&&R(D[0])==='me')D.shift();while(D.length>1&&R(D[D.length-1])==='me')D.pop()}delete out.beats;delete out.persona}
+    if(b.task==='scenario'){if(Array.isArray(out.dialogue)){const D=out.dialogue,R=x=>x&&x.role;while(D.length&&R(D[0])==='me')D.shift();while(D.length>1&&R(D[D.length-1])==='me')D.pop()}delete out.beats}
     if(b.task==='scenario'&&(!Array.isArray(out.dialogue)||out.dialogue.length<2||out.dialogue.some(d=>!d||!d.zh)))throw new Error('AI tạo bài chưa đúng định dạng, thử lại.');
     send(200,out);
    }catch(e){send(Number.isInteger(e.code)?e.code:500,{error:e.message||'Lỗi máy chủ'})}});
