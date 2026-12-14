@@ -438,10 +438,19 @@ async function audioFast(instr,ask,schema,audio){
  const t0=Date.now();
  try{return await audioGem(instr,ask,schema,audio,{model:FAST_AUDIO,tv:FAST_TV,think:FAST_THINK,start:0,limit:12000})}
  catch(e){console.log('audio nhanh lỗi, chuyển sang',PRON_MODEL,String(e.message).slice(0,160));const r=await audioGem(instr,ask,schema,audio);return{...r,ms:Date.now()-t0}}}
+// Model dự phòng cho chấm phát âm: model chính quá tải (503) / hết lượt (429) thì tự chuyển sang model kế tiếp
+const PRON_FB=(process.env.GEMINI_PRON_FALLBACK||'gemini-flash-latest,gemini-flash-lite-latest').split(',').map(x=>x.trim()).filter(Boolean);
 async function audioGem(instr,ask,schema,audio,opt={}){
+ if(opt.model)return audioGem1(instr,ask,schema,audio,opt);   // đường nhanh tự có dự phòng riêng (audioFast)
+ const list=[...new Set([PRON_MODEL,...PRON_FB])];let err;
+ for(let i=0;i<list.length;i++){
+  try{const r=await audioGem1(instr,ask,schema,audio,{model:list[i],limit:i?20000:45000});if(i)console.warn(`[model dự phòng, chấm giọng] ${list[0]} -> ${list[i]}`);return r}
+  catch(e){err=e;console.log('chấm giọng lỗi',list[i],String(e.message).slice(0,140));if(!e.fallback)throw e}}
+ throw Object.assign(new Error('Các model Gemini đang quá tải, thử lại sau ít phút.'),{code:err&&err.code})}
+async function audioGem1(instr,ask,schema,audio,opt={}){
  const t0=Date.now(),model=opt.model||PRON_MODEL,tvs=opt.tv||TV,think=opt.think||THINK,start=opt.start??TSTART,limit=opt.limit||45000;
  const mk=vi=>JSON.stringify({systemInstruction:{parts:[{text:instr}]},contents:[{role:'user',parts:[{text:ask},audio]}],generationConfig:{responseMimeType:'application/json',responseSchema:schema,...(tvs[vi]?{thinkingConfig:tvs[vi]}:{})}});
- let last='',swaps=0;
+ let last='',swaps=0,over=false;
  for(let t=0;t<6;t++){
   const left=limit-(Date.now()-t0);if(left<3000)break;
   const key=pickKey(),vi=think.get(model)??start;
@@ -454,15 +463,17 @@ async function audioGem(instr,ask,schema,audio,opt={}){
   let m='';try{m=(await r.json()).error?.message||''}catch{}
   last=`Gemini lỗi ${r.status} (model: ${model}): ${m}`.slice(0,300);
   const bad=r.status===401||r.status===403||(r.status===400&&/API key/i.test(m));
-  if(r.status===429||bad||r.status>=500){KCOOL.set(key,Date.now()+(bad?900e3:r.status===429?(/per ?day|daily/i.test(m)?3600e3:90e3):15e3));
+  if(r.status>=500){   // quá tải là lỗi của MODEL, không phải của khóa: không cho khóa nghỉ, chờ chút thử lại 1 lần rồi sang model khác
+   if(!over){over=true;await sleep(800);continue}
+   throw Object.assign(new Error(last),{fallback:true})}
+  if(r.status===429||bad){KCOOL.set(key,Date.now()+(bad?900e3:(/per ?day|daily/i.test(m)?3600e3:90e3)));
    if(KEYS.length>1&&swaps<KEYS.length-1){swaps++;continue}
    if(bad)throw new Error('Khóa Gemini không hợp lệ hoặc bị từ chối. Kiểm tra GEMINI_API_KEYS trên Render.');
-   if(r.status===429)throw Object.assign(new Error('Gemini đang giới hạn lượt. Hãy đợi một chút rồi thử lại.'),{code:429});
-   throw new Error(last)}
+   throw Object.assign(new Error('Gemini đang giới hạn lượt. Hãy đợi một chút rồi thử lại.'),{code:429,fallback:true})}
   if(r.status===400&&tvs[vi]&&THINK_ERR.test(m)){think.set(model,vi+1);continue}
-  if(r.status===404)throw new Error(`Gemini không tìm thấy model '${model}'. Hãy đổi GEMINI_PRON_MODEL hoặc GEMINI_MODEL.`);
+  if(r.status===404)throw Object.assign(new Error(`Gemini không tìm thấy model '${model}'. Hãy đổi GEMINI_PRON_MODEL hoặc GEMINI_MODEL.`),{fallback:true});
   throw new Error(last)}
- throw new Error(last||'Gemini không phản hồi, thử lại.')}
+ throw Object.assign(new Error(last||'Gemini không phản hồi, thử lại.'),{fallback:true})}
 async function gem(prompt,models=MODELS,maxTok=0,extra=[],opt={}){
  let last='',t0=Date.now(),quota=false;const TOTAL=opt.total||55000;
  for(const model of models){let swaps=0;
