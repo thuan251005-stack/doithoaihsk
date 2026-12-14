@@ -106,7 +106,7 @@ body.in-rf #fab{display:none}
 #sn-body{flex:1;overflow-y:auto}#sn-form{display:flex;flex-direction:column;gap:8px}#sn-form textarea{height:80px;flex:0 0 auto}#sn-form input{flex:0 0 auto}
 #sn-q{margin:14px 0 4px}
 </style></head><body>
-<div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v16</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
+<div class="top"><h1>🎙 Luyện nói HSK <small style="font-size:11px;opacity:.75;font-weight:400">v17</small></h1><button onclick="openSet()" aria-label="Giọng đọc">🔊 Giọng</button></div>
 <div class="chips" id="lvchips"></div>
 <div class="tools"><button class="wide hot" onclick="openReflex()"><b>⚡ Luyện phản xạ</b><small>Câu ra liên tục theo bậc HSK · tự chỉnh thời gian · tổng hợp lỗi và luyện lại</small></button><button onclick="openPic()"><b>🖼 Nhìn tranh nói</b><small>Tải ảnh lên → miêu tả → AI chấm lỗi</small></button><button onclick="openWords()"><b>🔤 Đặt câu 5 từ</b><small>AI ra 5 từ → bạn đặt câu</small></button><button onclick="openStruct()"><b>🧩 Đặt câu theo cấu trúc</b><small>Chọn cấu trúc trong sổ → dịch câu Việt → AI chấm</small></button><button onclick="openTest()"><b>📝 Kiểm tra nói</b><small>Đề theo bậc HSK bạn chọn, chủ đề ngẫu nhiên</small></button><button class="wide" onclick="snOpen()"><b>📒 Sổ ghi chú của tôi</b><small>Tự ghi từ mới, lỗi sai và ghi chú khác</small></button></div>
 <div class="sec"><h2>Tình huống của tôi</h2><button class="new" onclick="openNew()">＋ Tạo mới</button></div>
@@ -306,6 +306,7 @@ function aStop(){aT++;aBusy=false;aQ.length=0;if(aA){aA.onended=aA.onerror=null;
 function aEnq(t,cb){aInit();try{aC.resume()}catch{}const p=aGet(t);p.catch(()=>{});aQ.push({t,p,cb});aPump()}
 if('speechSynthesis' in window){const _c=speechSynthesis.cancel.bind(speechSynthesis);speechSynthesis.cancel=()=>{aStop();_c()}}
 function say(t,cb){if(st.voice.eng==='ai'){aStop();aEnq(t,cb)}else sysSay(t,cb)}
+function sayAdd(t){if(st.voice.eng==='ai')aEnq(t);else speechSynthesis.speak(sysU(t))}
 const RATES=[0.7,0.85,1,1.2];
 function cycleRate(){const i=RATES.indexOf(st.voice.rate);st.voice.rate=RATES[(i+1)%RATES.length];LS.set('voice',st.voice);$('#rate').textContent=st.voice.rate+'x'}
 function openSet(){const vs=voices(),ai=st.voice.eng==='ai',f=fx(),vsv=()=>LS.set('voice',st.voice);
@@ -342,10 +343,10 @@ if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
 const MIC_MAX=60000;
 function micAbort(){const j=rec;if(!j)return;rec=null;j.cancel();}
 function micBusy(){if(!rec)return false;if(rec.state==='rec'){rec.stop();toast('Đã dừng thu. Đợi chữ hiện ra rồi bấm lại nhé.')}else toast('Đang xử lý bản ghi, đợi một chút nhé.');return true}
-async function sendAudio(task,body,blob,signal){
- const go=async(data,mime)=>{let r;try{r=await fetch('/api/audio',{method:'POST',signal:signal||tmo(75000),headers:{'Content-Type':'application/json'},body:JSON.stringify({task,...body,audMime:mime,audData:b64(data)})})}catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Máy chủ không phản hồi. Nếu web vừa “ngủ”, chờ 1 phút rồi thử lại.')}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Lỗi máy chủ');return j};
+async function sendAudio(task,body,blob){
+ const go=async(data,mime)=>ai(task,{...body,audMime:mime,audData:b64(data)},'/api/audio');
  try{return await go(await blob.arrayBuffer(),(blob.type||'audio/webm').split(';')[0])}
- catch(e){if((e&&e.name==='AbortError')||!/mime|ghi âm không hợp lệ|định dạng|unsupported/i.test(e.message||''))throw e;return go(await toWav16k(blob),'audio/wav')}}
+ catch(e){if(!/mime|ghi âm không hợp lệ|định dạng|unsupported/i.test(e.message||''))throw e;return go(await toWav16k(blob),'audio/wav')}}
 async function micToggle(cb,status,sel='#mic'){
  if(rec){if(rec.sel!==sel)return toast(rec.state==='busy'?'Đang xử lý bản ghi trước, đợi một chút nhé.':'Đang thu âm ở ô khác. Bấm lại nút đó để dừng.');return rec.stop()}
  if(!navigator.mediaDevices||!window.MediaRecorder)return toast('Trình duyệt không hỗ trợ ghi âm. Hãy gõ chữ.');
@@ -491,8 +492,8 @@ function sumL(d){const lim=pl.end==null?d.length:pl.end,me=d.map((m,i)=>[m,i]).f
  const said=me.filter(x=>pl.res[x[1]]).length,bad=me.filter(x=>!pl.res[x[1]]||pl.res[x[1]].pct<80);
  return `<div class="gm"><b>📋 Tổng kết lỗi</b><div class="vic">Đã nói ${said}/${me.length} câu · cần luyện lại ${bad.length} câu</div></div>`+(bad.length?bad.map(([m,i])=>{const r=pl.res[i];return `<div class="gm">${r?`<div class="sc">${r.pct}% · sai hoặc thiếu ${r.miss} chữ</div><div class="cmp zh">${r.html}</div><div class="vic">Bạn nói: ${esc(r.said)}</div>`:`<div class="vic">Chưa luyện câu này</div><div class="zh">${esc(m.zh)}</div>`}<div class="vic">${esc(m.pinyin||'')}</div><div class="vic">${esc(m.vi||'')}</div><button class="pill" style="margin-top:6px" data-t="${esc(m.zh)}" onclick="say(this.dataset.t)">🔊 Nghe lại</button></div>`}).join(''):'<div class="gm">🌟 Tất cả các câu đều đạt từ 80% trở lên!</div>')}
 
-/* ===== HỘI THOẠI TRỰC TIẾP (code mới - phong cách Doubao + ẩn/hiện chữ Hán) ===== */
-const LIVE={ctl:null,hf:false,hfCtx:null,hfTw:0,hfIdle:0,SIL:1500,SIL_L:1050,WAIT:9000,MAX:30000,CAL:650};
+/* ===== HỘI THOẠI TRỰC TIẾP (Streaming siêu tốc + đọc nối câu + ẩn/hiện chữ Hán) ===== */
+const LIVE={ctl:null,hf:false,hfCtx:null,hfTw:0,hfIdle:0,SIL:1400,SIL_L:1000,WAIT:9000,MAX:30000,CAL:600};
 const liveIs=()=>!!(pl&&pl.mode==='chat');
 const liveIdle=()=>!aBusy&&!aQ.length&&!(window.speechSynthesis&&speechSynthesis.speaking);
 function liveAbortReq(){try{LIVE.ctl&&LIVE.ctl.abort()}catch{}LIVE.ctl=null}
@@ -504,6 +505,25 @@ function livePayload(){
 function liveStarterSug(){
  const sc=pl.sc;
  return (sc.dialogue||[]).filter(d=>d.role==='me'&&d.zh).map(d=>d.zh).slice(0,3);
+}
+function liveMakeSpeaker(){
+ let spoken=0;
+ return(txt,final)=>{
+  const re=/[^。！？!?\n]*[。！？!?\n]/g,rest=txt.slice(spoken);let x,accStart=0;
+  while((x=re.exec(rest))){
+   const seg=rest.slice(accStart,re.lastIndex).trim();
+   if(seg.length>=6){
+    if(/[\u4e00-\u9fff0-9a-zA-Z]/.test(seg))sayAdd(seg);
+    spoken+=re.lastIndex-accStart;
+    accStart=re.lastIndex;
+   }
+  }
+  if(final){
+   const s=txt.slice(spoken).trim();
+   if(s&&/[\u4e00-\u9fff0-9a-zA-Z]/.test(s))sayAdd(s);
+   spoken=txt.length;
+  }
+ };
 }
 function liveUpdateHzBtn(){
  const b=$('#hzhb');if(!b||!liveIs())return;
@@ -564,14 +584,6 @@ function liveFoot(){
  const ti=$('#ti');if(ti)ti.onkeydown=e=>{if(e.key==='Enter')liveSend(e.target.value)};
  liveRenderSug();
 }
-async function liveCall(url,body,signal){
- let r;
- try{r=await fetch(url,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
- catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Máy chủ không phản hồi. Nếu web vừa “ngủ”, chờ 1 phút rồi thử lại.')}
- const j=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(j.error||'Lỗi máy chủ');
- return j;
-}
 async function liveFetchMeta(m,my,forceRow){
  if(!liveIs()||my!==sid||m.metaBusy)return;
  m.metaBusy=true;
@@ -595,18 +607,33 @@ async function liveTurn(){
  busy=true;const my=sid;liveBar();
  render(pl.hist);
  const el=$('#msgs');
- el.insertAdjacentHTML('beforeend','<div class="row npc" id="live-wait"><div class="b"><div class="zh dots">Đang trả lời</div></div></div>');
+ el.insertAdjacentHTML('beforeend',`<div class="row npc" id="live-wait"><div class="b"><div class="zh dots">${pl.hideZh?'🔊 Đang nói':'…'}</div></div></div>`);
  el.scrollTop=1e6;liveFoot();
- const ctl=LIVE.ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),42000);
+ const ctl=LIVE.ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),34000);
  let metaMsg=null;
  try{
-  const d=await liveCall('/api/live',{task:'live',...livePayload()},ctl.signal);
+  let r;
+  try{r=await fetch('/api/live',{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'live',...livePayload()})})}
+  catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Máy chủ không phản hồi. Nếu web vừa “ngủ”, chờ 1 phút rồi thử lại.')}
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'Lỗi máy chủ')}
+  const rd=r.body.getReader(),dec=new TextDecoder(),speak=liveMakeSpeaker();
+  let all='';
+  for(;;){
+   const x=await rd.read();if(x.done)break;
+   all+=dec.decode(x.value,{stream:true});
+   if(my!==sid||!liveIs())return;
+   const clean=all.replace(/^["“「『\s]+/,'');
+   const z=$('#live-wait .zh');
+   if(z&&!pl.hideZh){z.classList.remove('dots');z.textContent=clean}
+   speak(clean,false);
+   el.scrollTop=1e6;
+  }
   if(my!==sid||!liveIs())return;
-  const zh=String(d.reply||'').trim();
+  const zh=all.replace(/^["“「『\s]+|["”」』\s]+$/g,'').trim();
   if(!zh)throw new Error('AI chưa trả lời được, thử lại nhé.');
+  speak(zh,true);
   metaMsg={role:'npc',zh,pinyin:'',vi:''};
   pl.hist.push(metaMsg);pl.sug=[];pl.showSug=false;
-  say(zh);
  }catch(e){
   if(my!==sid||!liveIs())return;
   if(e.name==='AbortError')toast('Phản hồi quá lâu, thử lại nhé.');
@@ -654,32 +681,81 @@ function liveMic(){
   watch=setInterval(()=>{if((!btn.isConnected||my!==sid)&&rec===job)micAbort()},300);
  }).catch(()=>{off();if(rec===job)rec=null;reset();toast('Không bật được micro. Hãy cho phép trang này dùng micro.')});
 }
+async function postLiveVoice(blob,signal){
+ const go=async(data,mime)=>{
+  let r;try{r=await fetch('/api/audio',{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'live_voice',...livePayload(),audMime:mime,audData:b64(data)})})}
+  catch(e){if(e&&e.name==='AbortError')throw e;throw new Error('Máy chủ không phản hồi. Nếu web vừa “ngủ”, chờ 1 phút rồi thử lại.')}
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||'Lỗi máy chủ')}
+  return r;
+ };
+ try{return await go(await blob.arrayBuffer(),(blob.type||'audio/webm').split(';')[0])}
+ catch(e){if((e&&e.name==='AbortError')||!/mime|ghi âm không hợp lệ|định dạng|unsupported/i.test(e.message||''))throw e;return go(await toWav16k(blob),'audio/wav')}
+}
 async function liveVoiceSend(blob,my){
  if(!liveIs()||my!==sid||busy)return false;
- busy=true;liveAbortReq();
- const ctl=LIVE.ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);
+ busy=true;liveAbortReq();try{speechSynthesis.cancel()}catch{}
+ const ctl=LIVE.ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),36000);
  const ti=$('#ti');if(ti)ti.placeholder='Đang gửi giọng nói cho AI…';
  liveFoot();
  let metaMsg=null,needTurn=false,ok=false;
  try{
-  const d=await sendAudio('live_voice',livePayload(),blob,ctl.signal);
+  const r=await postLiveVoice(blob,ctl.signal);
   if(my!==sid||!liveIs())return false;
-  if(!d.heard||!d.said){toast('AI chưa nghe rõ, mời bạn nói lại nhé.');return false}
-  pl.hist.push({role:'me',zh:String(d.said)});
-  const zh=String(d.reply||'').trim();
-  ok=true;
-  if(zh){
-   metaMsg={role:'npc',zh,pinyin:'',vi:''};
-   pl.hist.push(metaMsg);pl.sug=[];pl.showSug=false;
-   say(zh);
+  const ct=r.headers.get('content-type')||'';
+  if(ct.includes('ndjson')){
+   const rd=r.body.getReader(),dec=new TextDecoder(),speak=liveMakeSpeaker();
+   let buf='',replyAll='',saidShown=false,heard=true;
+   for(;;){
+    const x=await rd.read();if(x.done)break;
+    buf+=dec.decode(x.value,{stream:true});
+    let nl;
+    while((nl=buf.indexOf('\n'))>=0){
+     const line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);
+     if(!line)continue;
+     let obj;try{obj=JSON.parse(line)}catch{continue}
+     if(obj.heard===false){heard=false;break}
+     if(obj.said&&!saidShown){
+      saidShown=true;ok=true;
+      pl.hist.push({role:'me',zh:String(obj.said)});
+      pl.sug=[];pl.showSug=false;
+      render(pl.hist);
+      $('#msgs').insertAdjacentHTML('beforeend',`<div class="row npc" id="live-wait"><div class="b"><div class="zh dots">${pl.hideZh?'🔊 Đang nói':'…'}</div></div></div>`);
+      $('#msgs').scrollTop=1e6;
+     }
+     if(obj.delta){
+      replyAll+=obj.delta;
+      if(my!==sid||!liveIs())return false;
+      const clean=replyAll.replace(/^["“「『\s]+/,'');
+      const z=$('#live-wait .zh');
+      if(z&&!pl.hideZh){z.classList.remove('dots');z.textContent=clean}
+      speak(clean,false);
+      $('#msgs').scrollTop=1e6;
+     }
+    }
+    if(!heard||my!==sid||!liveIs())break;
+   }
+   if(!heard||!saidShown){toast('AI chưa nghe rõ, mời bạn nói lại nhé.');return false}
+   const zh=replyAll.replace(/^["“「『\s]+|["”」』\s]+$/g,'').trim();
+   if(zh){
+    speak(zh,true);
+    metaMsg={role:'npc',zh,pinyin:'',vi:''};
+    pl.hist.push(metaMsg);
+   }else{
+    needTurn=true;
+   }
   }else{
-   needTurn=true;
+   const d=await r.json();
+   if(!d.heard||!d.said){toast('AI chưa nghe rõ, mời bạn nói lại nhé.');return false}
+   pl.hist.push({role:'me',zh:String(d.said)});ok=true;
+   const zh=String(d.reply||'').trim();
+   if(zh){metaMsg={role:'npc',zh,pinyin:'',vi:''};pl.hist.push(metaMsg);pl.sug=[];pl.showSug=false;say(zh)}
+   else needTurn=true;
   }
  }catch(e){
   if(my!==sid||!liveIs())return false;
   if(e.name==='AbortError')toast('Phản hồi quá lâu, thử lại nhé.');
   else toast(e.message||'Không xử lý được bản ghi.');
-  return false;
+  return ok;
  }finally{
   clearTimeout(tm);if(LIVE.ctl===ctl)LIVE.ctl=null;
   if(my===sid&&liveIs()){
@@ -697,7 +773,7 @@ function liveHFToggle(){
  if(!navigator.mediaDevices||!window.MediaRecorder)return toast('Trình duyệt không hỗ trợ ghi âm.');
  try{LIVE.hfCtx=LIVE.hfCtx||new(window.AudioContext||window.webkitAudioContext)();LIVE.hfCtx.resume()}catch{}
  LIVE.hf=true;LIVE.hfIdle=0;liveFoot();
- toast(pl.chatFirst==='me'&&!pl.hist.length?'Rảnh tay: mời bạn nói câu mở đầu, im lặng ~1,5s là tự gửi.':'Rảnh tay: AI nói xong micro sẽ tự mở.');
+ toast(pl.chatFirst==='me'&&!pl.hist.length?'Rảnh tay: mời bạn nói câu mở đầu, im lặng ~1,4s là tự gửi.':'Rảnh tay: AI nói xong micro sẽ tự mở.');
  liveHFKick(sid);
 }
 function liveHFKick(my){
@@ -705,7 +781,7 @@ function liveHFKick(my){
  const poll=()=>{
   if(!LIVE.hf||!liveIs()||my!==sid)return;
   if(busy||rec){ok=0;LIVE.hfTw=setTimeout(poll,300);return}
-  if(liveIdle()){if(++ok>=2){LIVE.hfTw=setTimeout(()=>liveHFListen(my),250);return}}else ok=0;
+  if(liveIdle()){if(++ok>=2){LIVE.hfTw=setTimeout(()=>liveHFListen(my),200);return}}else ok=0;
   LIVE.hfTw=setTimeout(poll,150);
  };
  poll();
@@ -739,7 +815,7 @@ async function liveHFListen(my){
   if(ok)LIVE.hfIdle=0;
   else if(++LIVE.hfIdle>=2){LIVE.hf=false;liveFoot();toast('Không nghe rõ, đã tắt rảnh tay. Bấm 🎙 để bật lại.')}
  };
- m.start();job.state='rec';ui(true);setSt('🟢 Mời bạn nói… (im lặng ~1,5 giây là tự gửi)');
+ m.start();job.state='rec';ui(true);setSt('🟢 Mời bạn nói… (im lặng ~1,4 giây là tự gửi)');
  const buf=an?new Float32Array(an.fftSize):null,t0=Date.now();let floor=1,loud=0,lastLoud=t0,since=0;
  timer=setInterval(()=>{
   if(job.state!=='rec')return;const now=Date.now();
