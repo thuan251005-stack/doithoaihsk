@@ -543,12 +543,18 @@ async function gemStream(prompt,res,models=CHATM){
 const LIVE_M=[...new Set([(process.env.GEMINI_LIVE_MODEL||'').trim()||DIALOG_MODEL,...(process.env.GEMINI_LIVE_FALLBACK||'').split(',').map(x=>x.trim()).filter(Boolean),CHAT_MODEL,...MODELS])];
 const LIVE_THINK=new Map(),LIVE_TV=[{thinkingLevel:'minimal'},{thinkingBudget:0},{thinkingLevel:'low'},null];
 const HAN=/[\u4e00-\u9fff]/;
-const cleanLive=s=>String(s||'').replace(/```[a-z]*/gi,'').replace(/[（(][^）)]*[）)]/g,'').replace(/^\s*[^\s:：]{1,12}[:：]\s*(?=.*[\u4e00-\u9fff])/,'').replace(/\s*\n+\s*/g,' ').replace(/^["“”「『\s]+|["“”」』\s]+$/g,'').trim().slice(0,220);
-function liveReq(b){
- const n=Math.min(9,Math.max(1,+b.level||2)),h=b.history||[],me=h.filter(x=>x.role==='me').length,np=h.length-me,lastNpc=[...h].reverse().find(x=>x.role!=='me');
- const turn=!h.length
+const LABEL=/^\s*(?:Nhân vật|Người học|AI|Bot|NPC|Assistant|Model|对方|助手|角色|服务员|老板|店员|同事|朋友|医生|老师|客人|顾客|司机|经理|警察|店主|学生)\s*[:：]\s*/i;   // chỉ bỏ nhãn vai, không cắt nhầm câu như "我告诉你：…"
+const LCAP=[0,14,24,34,44,54,66,90,120,120];   // trần số chữ mỗi lượt theo bậc 1-9 (hơi rộng hơn hồ sơ, chỉ để chặn khi model nói quá dài)
+const capLive=(s,n)=>{const c=LCAP[Math.min(9,Math.max(1,n|0))]||66;if(s.length<=c)return s;const m=s.slice(0,c).match(/^[\s\S]*[。！？!?]/);return m?m[0]:s};
+const cleanLive=(s,n)=>capLive(String(s||'').replace(/```[a-z]*/gi,'').replace(/[（(][^）)]*[）)]/g,'').replace(LABEL,'').replace(/\s*\n+\s*/g,' ').replace(/^["“”「『\s]+|["“”」』\s]+$/g,'').trim(),n).slice(0,220);
+const sg=(ms,s)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);tm.unref&&tm.unref();c.signal.addEventListener('abort',()=>clearTimeout(tm),{once:true});if(s){if(s.aborted)c.abort();else s.addEventListener('abort',()=>c.abort(),{once:true})}return c.signal};   // timeout + huỷ khi khách đóng kết nối
+const VSCHEMA={type:'OBJECT',properties:{heard:{type:'BOOLEAN'},said:{type:'STRING'},reply:{type:'STRING'}},required:['heard','said','reply'],propertyOrdering:['heard','said','reply']};
+const VRULE='\n\nLƯỢT NÓI BẰNG GIỌNG: lượt cuối của người học là BẢN GHI ÂM đính kèm. Hãy nghe rồi trả về JSON {"heard":true|false,"said":"…","reply":"…"}. "said" là lời người học chép ĐÚNG NGUYÊN VĂN bằng chữ Hán giản thể (tuyệt đối không sửa ngữ pháp, không đổi từ, không dịch; được thêm dấu câu). "reply" là lời nhân vật đáp lại, theo đúng mọi quy tắc ở trên (chỉ chữ Hán, một đoạn liền, đúng bậc). Nếu không có ai nói, chỉ có tiếng ồn, hoặc không nghe rõ: heard=false, said và reply để rỗng, không đoán.';
+function liveReq(b,audio){
+ const n=Math.min(9,Math.max(1,+b.level||2)),h=b.history||[],me=h.filter(x=>x.role==='me').length,np=h.length-me,lastNpc=[...h].reverse().find(x=>x.role!=='me'),meN=me+(audio?1:0);
+ const turn=(!h.length&&!audio)
   ?'LƯỢT NÀY: bạn là người MỞ ĐẦU cuộc trò chuyện. Nói MỘT câu mở đầu đúng vai và đúng tình huống như ngoài đời thật, dẫn người học vào việc cần làm. Để người học dễ đáp, nên kết bằng một câu hỏi ngắn hoặc một lời mời. Không chào hỏi kiểu dịch vụ dài dòng.'
-  :'LƯỢT NÀY: đáp lại lời cuối của người học. '+(lastNpc&&askedQ(lastNpc.zh)?'Lượt trước bạn đã hỏi nên lượt này KHÔNG đặt câu hỏi, chỉ phản ứng rồi nêu thêm một ý hoặc một chi tiết để người học nói tiếp. ':'Cuối lượt có thể có MỘT câu hỏi ngắn nếu thật tự nhiên. ')+(me>=10?'Cuộc trò chuyện đã khá dài: bắt đầu khép lại tự nhiên (chốt việc, hẹn, chào tạm biệt). ':(np>=3&&np%3===0?'Có thể thêm một chi tiết mới hoặc chuyển ý nhẹ trong phạm vi tình huống để cuộc nói chuyện không đứng yên. ':''));
+  :'LƯỢT NÀY: đáp lại lời cuối của người học. '+(lastNpc&&askedQ(lastNpc.zh)?'Lượt trước bạn đã hỏi nên lượt này KHÔNG đặt câu hỏi, chỉ phản ứng rồi nêu thêm một ý hoặc một chi tiết để người học nói tiếp. ':'Cuối lượt có thể có MỘT câu hỏi ngắn nếu thật tự nhiên. ')+(meN===10||(meN>10&&meN%4===0)?'Cuộc trò chuyện đã khá dài: có thể khép lại tự nhiên (chốt việc, hẹn, chào tạm biệt), nhưng nếu người học vẫn muốn nói thì cứ tiếp tục. ':(np>=3&&np%3===0?'Có thể thêm một chi tiết mới hoặc chuyển ý nhẹ trong phạm vi tình huống để cuộc nói chuyện không đứng yên. ':''));
  const sys=[
   `Bạn đang NHẬP VAI trong buổi luyện hội thoại trực tiếp với một người học tiếng Trung. Bạn là ${b.partner||'một người bạn'}, một NGƯỜI THẬT, không phải trợ lý, không phải giáo viên, không kiểm tra hay giảng bài.`,
   `TÌNH HUỐNG (luôn bám sát, đây là lý do hai người đang nói chuyện): ${b.context||'trò chuyện đời thường'}.${cpTxt(b)}`,
@@ -565,25 +571,31 @@ function liveReq(b){
 6. Chỉ viết lời nhân vật bằng chữ Hán giản thể, MỘT đoạn liền: không pinyin, không dịch tiếng Việt, không emoji, không mô tả hành động trong ngoặc, không xuống dòng, không đánh số, không tên nhân vật đứng đầu câu.`,
   turn,
   'Lưu ý: tin nhắn "(对话开始)" hoặc "(继续)" chỉ là tín hiệu hệ thống, không phải lời người học; các lượt role model là CHÍNH BẠN (nhân vật) đã nói.'
- ].join('\n\n');
+ ].join('\n\n')+(audio?VRULE:'');
  const C=[];
  for(const x of h){const role=x.role==='me'?'user':'model',t=String(x.zh||'').trim();if(!t)continue;
   if(C.length&&C[C.length-1].role===role)C[C.length-1].parts[0].text+=' '+t;else C.push({role,parts:[{text:t}]})}
  if(!C.length||C[0].role!=='user')C.unshift({role:'user',parts:[{text:'(对话开始)'}]});
- if(C[C.length-1].role==='model')C.push({role:'user',parts:[{text:'(继续)'}]});
- return{system:sys,contents:C}}
-async function liveGem(rq){
+ if(audio){const ap=[{inlineData:audio.inlineData},{text:'(Lượt này của người học là bản ghi âm ở trên.)'}];if(C[C.length-1].role==='user')C[C.length-1].parts.push(...ap);else C.push({role:'user',parts:ap})}
+ else if(C[C.length-1].role==='model')C.push({role:'user',parts:[{text:'(继续)'}]});
+ return{system:sys,contents:C,json:!!audio,n}}
+async function liveGem(rq,sig){
  const t0=Date.now();let last='',quota=false;
  for(let mi=0;mi<LIVE_M.length;mi++){
   const model=LIVE_M[mi];let over=false,swaps=0;
   for(let t=0;t<5;t++){
    const left=38000-(Date.now()-t0);if(left<3000)break;
    const key=pickKey(),vi=LIVE_THINK.get(model)??0;
-   const body=JSON.stringify({systemInstruction:{parts:[{text:rq.system}]},contents:rq.contents,generationConfig:{temperature:0.9,topP:0.95,maxOutputTokens:300,...(LIVE_TV[vi]?{thinkingConfig:LIVE_TV[vi]}:{})}});
-   let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:AbortSignal.timeout(Math.min(mi?10000:14000,left)),headers:{'Content-Type':'application/json','x-goog-api-key':key},body})}
-   catch{last=`Model ${model} phản hồi chậm.`;break}
-   if(r.ok){const j=await r.json(),raw=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join(''),text=cleanLive(raw);
-    if(text&&HAN.test(text)){console.log('live',model,Date.now()-t0+'ms',mi?'(dự phòng)':'');return{text,model,ms:Date.now()-t0}}
+   const body=JSON.stringify({systemInstruction:{parts:[{text:rq.system}]},contents:rq.contents,generationConfig:{temperature:0.8,topP:0.95,maxOutputTokens:rq.json?900:700,...(rq.json?{responseMimeType:'application/json',responseSchema:VSCHEMA}:{}),...(LIVE_TV[vi]?{thinkingConfig:LIVE_TV[vi]}:{})}});
+   let r;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:sg(Math.min((mi?10000:14000)+(rq.json?3000:0),left),sig),headers:{'Content-Type':'application/json','x-goog-api-key':key},body})}
+   catch{if(sig&&sig.aborted)throw Object.assign(new Error('Khách đã đóng kết nối'),{code:499});last=`Model ${model} phản hồi chậm.`;break}
+   if(r.ok){const j=await r.json(),raw=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');let text,said='';
+    if(rq.json){let o=null;try{o=JSON.parse(raw.replace(/```json|```/g,'').trim())}catch{}
+     said=o&&o.heard===true?String(o.said||'').trim().slice(0,300):'';
+     if(o&&(o.heard===false||(o.heard===true&&!said))){console.log('voice',model,Date.now()-t0+'ms','(không nghe rõ)');return{heard:false,text:'',said:'',model,ms:Date.now()-t0}}
+     text=o?cleanLive(o.reply,rq.n):''}
+    else text=cleanLive(raw,rq.n);
+    if(text&&HAN.test(text)){console.log(rq.json?'voice':'live',model,Date.now()-t0+'ms',mi?'(dự phòng)':'');return{heard:true,said,text,model,ms:Date.now()-t0}}
     last=`Model ${model} trả câu rỗng hoặc không có chữ Hán.`;break}
    let m='';try{m=(await r.json()).error?.message||''}catch{}
    last=`Gemini lỗi ${r.status} (model: ${model}): ${m}`.slice(0,300);
@@ -680,8 +692,8 @@ http.createServer((req,res)=>{
   req.on('end',async()=>{if(big)return;const send=(c,o)=>{if(res.headersSent)return res.end();res.writeHead(c,{'Content-Type':'application/json'});res.end(JSON.stringify(o))};
    try{if(!KEY)return send(500,{error:'Thiếu biến GEMINI_API_KEY trên Render.'});
     let b;try{b=JSON.parse(body||'{}')}catch{return send(400,{error:'Dữ liệu gửi lên không hợp lệ'})}
-    if(!b||typeof b!=='object'||!(b.task==='live'||b.task==='rfaudio'||b.task==='stt'||Object.prototype.hasOwnProperty.call(P,b.task)))return send(400,{error:'Yêu cầu không hợp lệ'});
-    if((req.url==='/api/vision')!==(b.task==='picfb')||(req.url==='/api/audio')!==(b.task==='pronfb'||b.task==='rfaudio'||b.task==='stt'))return send(400,{error:'Yêu cầu không hợp lệ'});
+    if(!b||typeof b!=='object'||!(b.task==='live'||b.task==='voice'||b.task==='rfaudio'||b.task==='stt'||Object.prototype.hasOwnProperty.call(P,b.task)))return send(400,{error:'Yêu cầu không hợp lệ'});
+    if((req.url==='/api/vision')!==(b.task==='picfb')||(req.url==='/api/audio')!==(b.task==='pronfb'||b.task==='rfaudio'||b.task==='stt'||b.task==='voice'))return send(400,{error:'Yêu cầu không hợp lệ'});
     b.question=String(b.question||'').slice(0,500);b.line=String(b.line||'').slice(0,200);b.context=String(b.context||'').slice(0,700);b.lines=(Array.isArray(b.lines)?b.lines:[]).slice(0,40).map(x=>String(x).slice(0,120));b.qa=(Array.isArray(b.qa)?b.qa:[]).slice(-6).map(x=>({q:String((x&&x.q)||'').slice(0,300),a:String((x&&x.a)||'').slice(0,400)}));b.grammar=String(b.grammar||'').slice(0,300);b.focus=String(b.focus||'').slice(0,300);b.level=Math.min(9,Math.max(1,+b.level||2));b.desc=String(b.desc||'').slice(0,1500);
     b.partner=String(b.partner||'').slice(0,100);{const c=k=>String((b.cp&&b.cp[k])||'').slice(0,100);b.cp=b.cp&&typeof b.cp==='object'?{mood:c('mood'),smallThing:c('smallThing'),opinion:c('opinion'),quirk:c('quirk'),trait:c('trait')}:null}b.zh=String(b.zh||'').slice(0,300);
     b.topic=String(b.topic||'').slice(0,100);b.text=String(b.text||'').slice(0,600);b.words=(Array.isArray(b.words)?b.words:[]).slice(0,5).map(x=>String(x).slice(0,20));b.prev=(Array.isArray(b.prev)?b.prev:[]).slice(-30).map(x=>String(x).slice(0,20));b.sentences=(Array.isArray(b.sentences)?b.sentences:[]).slice(0,5).map(x=>String(x||'').slice(0,200));while(b.sentences.length<5)b.sentences.push('');b.seed=THEMES[Math.floor(Math.random()*THEMES.length)];
@@ -691,9 +703,9 @@ http.createServer((req,res)=>{
     b.history=(Array.isArray(b.history)?b.history:[]).slice(-30).map(x=>({role:x&&x.role==='me'?'me':'npc',zh:String((x&&x.zh)||'').slice(0,300)}));
     if(req.url==='/api/live'){if(b.task!=='live')return send(400,{error:'Yêu cầu không hợp lệ'});
      if(b.first==='me'&&!b.history.length)return send(400,{error:'Bạn nói trước: hãy gửi câu của bạn rồi AI mới đáp.'});
-     const r=await liveGem(liveReq(b));return send(200,{text:r.text,model:r.model,ms:r.ms})}
+     const ac=new AbortController();res.on('close',()=>{if(!res.writableEnded)ac.abort()});const r=await liveGem(liveReq(b),ac.signal);return send(200,{text:r.text,model:r.model,ms:r.ms})}
     if(req.url==='/api/stream'){if(b.task!=='chat')return send(400,{error:'Yêu cầu không hợp lệ'});   // đường cũ: giữ cho giao diện cũ, nhưng dùng logic mới
-     const r=await liveGem(liveReq(b));res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});return res.end(r.text)}
+     const ac=new AbortController();res.on('close',()=>{if(!res.writableEnded)ac.abort()});const r=await liveGem(liveReq(b),ac.signal);res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'});return res.end(r.text)}
     const T=b.task;
     if(T==='picfb'&&!b.text.trim())return send(400,{error:'Hãy miêu tả bức tranh trước.'});
     if(T==='wordscheck'&&(b.words.length<5||!b.sentences.some(x=>x.trim())))return send(400,{error:'Hãy đặt ít nhất một câu.'});
@@ -704,7 +716,8 @@ http.createServer((req,res)=>{
     if(['rfcheck','rfmark','rfsum','rfdrill','rfaudio'].includes(T)&&!b.items.length)return send(400,{error:'Không có câu nào để xử lý.'});
     let imgs=[];
     if(T==='picfb'){const m=String(b.imgMime||''),d=String(b.imgData||'');if(!/^image\/(jpeg|png|webp)$/.test(m)||d.length<100||d.length>1.5e6||!/^[A-Za-z0-9+/]+={0,2}$/.test(d))return send(400,{error:'Ảnh không hợp lệ hoặc quá lớn, hãy chọn ảnh khác.'});imgs=[{inlineData:{mimeType:m,data:d}}]}
-    if(T==='pronfb'||T==='rfaudio'||T==='stt'){const m=String(b.audMime||'').split(';')[0].trim().toLowerCase(),d=String(b.audData||'');if(!AUDIO_OK.test(m)||d.length<200||d.length>2.8e6||!/^[A-Za-z0-9+/]+={0,2}$/.test(d))return send(400,{error:'Bản ghi âm không hợp lệ hoặc quá dài (tối đa khoảng 60 giây), hãy ghi lại.'});imgs=[{inlineData:{mimeType:m,data:d}}]}
+    if(T==='pronfb'||T==='rfaudio'||T==='stt'||T==='voice'){const m=String(b.audMime||'').split(';')[0].trim().toLowerCase(),d=String(b.audData||'');if(!AUDIO_OK.test(m)||d.length<200||d.length>2.8e6||!/^[A-Za-z0-9+/]+={0,2}$/.test(d))return send(400,{error:'Bản ghi âm không hợp lệ hoặc quá dài (tối đa khoảng 60 giây), hãy ghi lại.'});imgs=[{inlineData:{mimeType:m,data:d}}]}
+    if(T==='voice'){const ac=new AbortController();res.on('close',()=>{if(!res.writableEnded)ac.abort()});const r=await liveGem(liveReq(b,imgs[0]),ac.signal);return send(200,r.heard===false?{heard:false,text:'',said:'',ms:r.ms}:{heard:true,said:r.said,text:r.text,model:r.model,ms:r.ms})}   // nghe + hiểu + đáp trong MỘT lần gọi Gemini
     if(T==='pronfb')return send(200,await pronGem(b,imgs[0]));
     if(T==='rfaudio')return send(200,await rfHear(b,imgs[0]));
     if(T==='stt')return send(200,await sttGem(imgs[0]));
